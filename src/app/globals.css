@@ -11,6 +11,17 @@
   --color-lock-green: #00ff88;
   --color-star-white: #e8e6f0;
 
+  /* Orbital Safety palette. Near-black ground, graphite surfaces, one
+     controlled cyan for the product, electric blue for secondary emphasis,
+     violet only where a third category genuinely exists. Warning and critical
+     stay reserved for real states so they keep their meaning. */
+  --color-void: #04060f;
+  --color-graphite: #0d1018;
+  --color-graphite-2: #141926;
+  --color-orbit-cyan: #35e0ff;
+  --color-electric: #4d7cff;
+  --color-violet: #8b5cf6;
+
   --animate-pulse-slow: pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
@@ -109,4 +120,75 @@ body {
   border-radius: 0.5rem;
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
+}
+
+
+/* --------------------------------------------------------------------------
+   Orbital Safety design language.
+
+   Flat, dense, instrument-like. Surfaces are near-black with a single hairline
+   rule; emphasis comes from type weight and one accent, not from gradients or
+   heavy shadows.
+   -------------------------------------------------------------------------- */
+
+/* The standard surface. Quieter than .glass-panel: a real instrument face. */
+.os-panel {
+  background: linear-gradient(180deg, rgba(20, 25, 38, 0.72) 0%, rgba(8, 11, 19, 0.72) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 0.625rem;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+/* Section label: the small tracked caps used above every block of readouts. */
+.os-label {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(232, 230, 240, 0.4);
+}
+
+/* Numeric readout — tabular so columns of figures do not jitter. */
+.os-readout {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Hairline rule used between rows of a dense table. */
+.os-rule {
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+/* A faint engineering grid, for hero and empty-state backgrounds. */
+.os-grid {
+  background-image:
+    linear-gradient(rgba(53, 224, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(53, 224, 255, 0.045) 1px, transparent 1px);
+  background-size: 46px 46px;
+}
+
+/* Status dot that breathes. Reserved for genuinely live states. */
+@keyframes os-live {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.82); }
+}
+.os-live-dot {
+  animation: os-live 2s ease-in-out infinite;
+}
+
+/* Slow sweep used on the landing hero only. */
+@keyframes os-sweep {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(320%); }
+}
+.os-sweep {
+  animation: os-sweep 9s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .os-live-dot,
+  .os-sweep {
+    animation: none;
+  }
 }

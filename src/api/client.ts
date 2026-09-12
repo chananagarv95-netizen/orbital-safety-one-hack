@@ -539,8 +539,62 @@ export function isRunResult(payload: CompetitionRunResult | RunStatus): payload 
 
 /* ---- API operations ---- */
 
-export async function healthCheck(): Promise<{ status: string; version: string }> {
+/** GET /health — what the engine reports about itself. */
+export interface BackendHealth {
+  status: string;
+  version: string;
+  uptime_s: number;
+  sgp4_accelerated: boolean;
+  catalog_object_count: number;
+  llm_provider: string;
+}
+
+export async function healthCheck(): Promise<BackendHealth> {
   return apiFetch("/health");
+}
+
+/** GET /runs — analysis history the engine has kept for this process. */
+export interface RunListItem {
+  run_id: string;
+  kind: string;
+  status: "running" | "complete" | "failed";
+  stage: string | null;
+  scenario_name: string | null;
+  started_utc: string | null;
+  finished_utc: string | null;
+  error: string | null;
+  error_type: string | null;
+}
+
+export async function fetchRuns(): Promise<RunListItem[]> {
+  return apiFetch("/runs");
+}
+
+/** GET /telemetry — counters, gauges and timers the engine accumulated. */
+export interface TelemetrySnapshot {
+  metrics: {
+    counters: Record<string, number>;
+    gauges: Record<string, number>;
+    timers: Record<string, { count: number; total_s: number; max_s: number; last_s: number; mean_s: number }>;
+  };
+}
+
+export async function fetchTelemetry(): Promise<TelemetrySnapshot> {
+  return apiFetch("/telemetry");
+}
+
+/** GET /config — the engine settings a run uses unless overridden. */
+export interface EngineConfig {
+  propagation: Record<string, number>;
+  screening: Record<string, number>;
+  uncertainty: Record<string, unknown>;
+  risk: Record<string, unknown>;
+  maneuver?: Record<string, unknown>;
+  [section: string]: unknown;
+}
+
+export async function fetchEngineConfig(): Promise<EngineConfig> {
+  return apiFetch("/config");
 }
 
 /** POST /competition/run { background: true } → RunStatus with run_id */

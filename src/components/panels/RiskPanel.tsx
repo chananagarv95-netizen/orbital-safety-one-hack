@@ -81,7 +81,11 @@ export default function RiskPanel({ result }: { result: CompetitionRunResult | n
           {risk.factors.map((f) => (
             <div key={f.name} className="space-y-1">
               <div className="flex items-baseline justify-between text-[10px] font-mono gap-2">
-                <span className="text-star-white/70">{f.name}</span>
+                {/* Truncate rather than wrap: a two-line factor name collided
+                    with the right-aligned value in the narrow analysis column. */}
+                <span className="text-star-white/70 truncate" title={f.name}>
+                  {f.name}
+                </span>
                 <span className="text-star-white/35 shrink-0">
                   {fmt(f.raw_value)} {f.raw_unit} · {f.role}
                 </span>
@@ -96,7 +100,7 @@ export default function RiskPanel({ result }: { result: CompetitionRunResult | n
                         ? "var(--color-alert-red)"
                         : f.bar > 4
                           ? "var(--color-warn-amber)"
-                          : "var(--color-plasma-blue)",
+                          : "var(--color-orbit-cyan)",
                   }}
                 />
               </div>

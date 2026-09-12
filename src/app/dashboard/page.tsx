@@ -1,396 +1,421 @@
 "use client";
 
 /**
- * Mission Control — the engineering surface.
+ * Operations — what the analysis engine is, what it has done, and how it is
+ * configured.
  *
- * Ordered by operational priority: what the sensor sees, what was found in it,
- * what the loop concluded, how healthy that conclusion is, how far off it is,
- * what the estimator and gimbal did about it, what was being done to it, how
- * it recovered, and only then the recorded history and validation.
+ * Every figure on this page is read from the engine's own reporting endpoints
+ * (/health, /telemetry, /runs, /config). Nothing is synthesised and nothing is
+ * held over from a previous session: if the engine is unreachable, the page
+ * says so and shows no numbers at all.
  *
- * Everything on this page is produced by the in-browser closed-loop tracking
- * engine and read from the frame it emitted. There is no network dependency:
- * the page works with no backend running, on a clean load.
+ * This page deliberately does NOT compute orbital results. It reports on the
+ * system; Mission Control is where analyses are run.
  */
 
-import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, Clock, Crosshair, Info } from "lucide-react";
-import { useTrackingSim } from "@/hooks/useTrackingSim";
-import { useTelemetryHistory } from "@/lib/telemetry/useTelemetryHistory";
-import CameraView from "@/components/mission/CameraView";
-import WorldView from "@/components/mission/WorldView";
-import TrackingStats from "@/components/mission/TrackingStats";
-import MissionControls from "@/components/mission/MissionControls";
-import FailureInjectionPanel from "@/components/mission/FailureInjectionPanel";
-import AutonomySupervisorPanel from "@/components/mission/AutonomySupervisorPanel";
-import TrackingHealthPanel from "@/components/mission/TrackingHealthPanel";
-import ErrorDriversPanel from "@/components/mission/ErrorDriversPanel";
-import ValidationLabPanel from "@/components/mission/ValidationLabPanel";
-import SimConfigPanel from "@/components/mission/SimConfigPanel";
-import AnalyticsDeck from "@/components/analytics/AnalyticsDeck";
+import Link from "next/link";
 import {
-  LockQualityMeter,
-  StateBadge,
-  StateExplainer,
-} from "@/components/mission/LockQualityMeter";
-import { secondaryConditions } from "@/lib/telemetry/selectors";
-import { IFOV_DEG, SENSOR, TRACK } from "@/sim/config";
-import { DEG_TO_URAD } from "@/sim/mathx";
+  Activity,
+  RefreshCw,
+  ServerCrash,
+  Radar,
+  Gauge,
+  Settings2,
+  History,
+  AlertTriangle,
+  ArrowRight,
+} from "lucide-react";
+import { useOperations } from "@/hooks/useOperations";
+import { AUTHORITY_NOTE } from "@/lib/brand";
+import type { RunListItem } from "@/api/client";
 
-export default function MissionControlPage() {
-  const { engine, snapshot, register, controls } = useTrackingSim();
-  const { store, clear } = useTelemetryHistory(register);
-  const { frame } = snapshot;
-  const [clock, setClock] = useState("");
+export default function OperationsPage() {
+  const { health, telemetry, runs, config, loaded, offline, refresh } = useOperations();
 
-  useEffect(() => {
-    const tick = () =>
-      setClock(
-        new Date().toLocaleTimeString("en-IN", {
-          timeZone: "Asia/Kolkata",
-          hour12: false,
-        }) + " IST",
-      );
-    tick();
-    const id = setInterval(tick, 1000);
-    return () => clearInterval(id);
-  }, []);
-
-  /**
-   * `/dashboard?demo=1` starts the engine's own scripted stress sequence on
-   * arrival, so the Mission page's "run the scripted demo" link lands on a
-   * console that is already running it. `window.location` is read rather than
-   * `useSearchParams` so the page needs no Suspense boundary.
-   */
-  const demoStartedRef = useRef(false);
-  useEffect(() => {
-    if (demoStartedRef.current) return;
-    demoStartedRef.current = true;
-    if (new URLSearchParams(window.location.search).get("demo") === "1") {
-      controls.runDemo();
-    }
-  }, [controls]);
-
-  const state = frame?.track.state ?? "IDLE";
-  const alert = frame?.alert ?? null;
-  const conditions = secondaryConditions(frame);
+  const counters = telemetry?.metrics.counters ?? {};
+  const timers = telemetry?.metrics.timers ?? {};
 
   return (
-    <div className="relative z-10 mx-auto max-w-[1600px] px-4 py-6 sm:px-6 lg:px-8">
-      {/* ------------------------------------------------------------ header */}
-      <header className="mb-5 flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
-        <div className="flex items-start gap-3">
-          <Crosshair className="mt-1 shrink-0 text-plasma-blue" size={26} />
-          <div>
-            <h1 className="font-orbitron text-2xl font-bold leading-tight text-star-white">
-              FSOC Mission Control
-            </h1>
-            <p className="mt-1 text-xs text-star-white/50">
-              Vision-based coarse alignment · closed-loop virtual camera tracking ·
-              SIH26169
-            </p>
-          </div>
+    <div className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 py-7">
+      {/* ---------------- header ---------------- */}
+      <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <div className="os-label mb-1.5">OPERATIONS</div>
+          <h1 className="font-orbitron text-2xl text-star-white">Analysis Engine Status</h1>
+          <p className="mt-1.5 text-[13px] text-star-white/50 max-w-2xl">
+            Live reporting from the orbital-safety backend. Screening statistics, stage timings,
+            engine configuration and analysis history — all read from the engine itself.
+          </p>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span className="rounded border border-signal-gold/30 bg-signal-gold/8 px-2.5 py-1.5 font-mono text-[10px] tracking-[0.13em] text-signal-gold">
-            SIMULATION — NOT HARDWARE VALIDATED
-          </span>
-          <StateBadge state={state} />
-          {conditions.map((c) => (
-            <span
-              key={c.id}
-              className="rounded border px-2 py-1.5 font-mono text-[9.5px] tracking-[0.12em]"
-              style={{ color: c.color, borderColor: `${c.color}55`, background: `${c.color}12` }}
-              title="A condition signal, reported alongside the primary state — not a state of its own."
-            >
-              {c.label}
-            </span>
-          ))}
-          <div className="flex items-center gap-2 rounded-md border border-white/8 bg-black/30 px-3 py-2">
-            <Clock className="text-star-white/40" size={14} />
-            <span className="font-mono text-xs tabular-nums text-star-white/70">
-              {clock}
-            </span>
-          </div>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={refresh}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-md border border-white/10 text-[10px] font-mono tracking-widest text-star-white/60 hover:text-star-white hover:border-white/25 transition-colors"
+          >
+            <RefreshCw size={12} /> REFRESH
+          </button>
+          <Link
+            href="/mission-control"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-md bg-orbit-cyan/12 border border-orbit-cyan/35 text-[10px] font-mono tracking-widest text-orbit-cyan hover:bg-orbit-cyan/20 transition-colors"
+          >
+            <Radar size={12} /> RUN AN ANALYSIS <ArrowRight size={11} />
+          </Link>
         </div>
       </header>
 
-      {alert && (
-        <div
-          className={`mb-5 flex items-start gap-3 rounded-lg border px-4 py-3 ${
-            alert.severity === "CRITICAL"
-              ? "border-alert-red/40 bg-alert-red/8"
-              : alert.severity === "HIGH"
-                ? "border-warn-amber/40 bg-warn-amber/8"
-                : "border-signal-gold/35 bg-signal-gold/8"
-          }`}
-        >
-          <AlertTriangle
-            size={17}
-            className={`mt-0.5 shrink-0 ${
-              alert.severity === "CRITICAL"
-                ? "text-alert-red"
-                : alert.severity === "HIGH"
-                  ? "text-warn-amber"
-                  : "text-signal-gold"
-            }`}
-          />
-          <div className="min-w-0">
-            <p className="text-sm text-star-white/90">{alert.message}</p>
-            <p className="mt-0.5 text-xs text-star-white/50">{alert.action}</p>
-          </div>
+      {/* ---------------- offline ---------------- */}
+      {loaded && offline && (
+        <div className="os-panel p-8 text-center">
+          <ServerCrash size={30} className="mx-auto mb-3 text-alert-red/70" />
+          <h2 className="font-orbitron text-base text-alert-red mb-2">ANALYSIS ENGINE UNREACHABLE</h2>
+          <p className="text-[13px] text-star-white/55 max-w-lg mx-auto leading-relaxed">
+            No figures are shown because none could be read. Start the backend and refresh — this
+            page never displays cached or placeholder values.
+          </p>
+          <code className="mt-4 inline-block px-3 py-2 rounded-md bg-void/70 border border-white/10 text-[11px] font-mono text-star-white/60">
+            uvicorn orbital_safety.api.app:app --port 8000
+          </code>
         </div>
       )}
 
-      {/* ------------------- 1 synthetic camera · 2 detection · 3 state ----- */}
-      <div className="mb-5 grid grid-cols-1 gap-5 xl:grid-cols-12">
-        <Panel
-          index="01"
-          title="Synthetic Camera"
-          right={`${SENSOR.width}×${SENSOR.height} · ${SENSOR.fovX}°×${SENSOR.fovY}° · ${(IFOV_DEG * 1000).toFixed(1)} mdeg/px`}
-          className="xl:col-span-8"
-        >
-          <CameraView register={register} engine={engine} />
-          <p className="mt-3 border-t border-white/6 pt-3 text-[11px] leading-relaxed text-star-white/40">
-            These are the exact pixels the detector consumed this frame —
-            <span className="code mx-1">engine.synth.gray</span>— not a second,
-            prettier rendering. The detector receives the image and the Kalman
-            gate only; it is never given the beacon&apos;s true position. The red
-            truth marker is drawn afterwards, for verification.
-          </p>
-        </Panel>
+      {!loaded && <div className="os-label py-16 text-center">READING ENGINE STATUS…</div>}
 
-        <div className="flex flex-col gap-5 xl:col-span-4">
-          <Panel index="03" title="Tracking State" right="state machine">
-            <div className="flex flex-col items-center">
-              <LockQualityMeter quality={frame?.track.quality ?? 0} state={state} />
-              <div className="mt-3 w-full border-t border-white/6 pt-3">
-                <StateExplainer state={state} />
-              </div>
-              <div className="mt-3 w-full">
-                <div className="mb-1.5 font-mono text-[9px] tracking-[0.14em] text-star-white/30">
-                  CONDITIONS ASSERTED
+      {loaded && !offline && (
+        <div className="space-y-5">
+          {/* ---------------- engine ---------------- */}
+          <section className="grid grid-cols-2 lg:grid-cols-5 gap-px bg-white/[0.06] rounded-xl overflow-hidden">
+            <Metric
+              label="ENGINE"
+              value={health ? "ONLINE" : "—"}
+              sub={health ? `v${health.version}` : ""}
+              tone="good"
+              live
+            />
+            <Metric
+              label="UPTIME"
+              value={health ? formatUptime(health.uptime_s) : "—"}
+              sub="this process"
+            />
+            <Metric
+              label="OBJECTS RESIDENT"
+              value={health ? String(health.catalog_object_count) : "—"}
+              sub="loaded in the workspace"
+            />
+            <Metric
+              label="SGP4"
+              value={health?.sgp4_accelerated ? "VECTORISED" : health ? "SCALAR" : "—"}
+              sub="propagator mode"
+            />
+            <Metric
+              label="NARRATIVE"
+              value={health ? health.llm_provider.toUpperCase() : "—"}
+              sub={
+                health?.llm_provider === "template"
+                  ? "deterministic generator"
+                  : "language model"
+              }
+            />
+          </section>
+
+          <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
+            {/* ---------------- screening statistics ---------------- */}
+            <section className="os-panel p-5 xl:col-span-2">
+              <PanelHead icon={<Gauge size={13} />} title="CUMULATIVE WORK" hint="since engine start" />
+              {Object.keys(counters).length === 0 ? (
+                <Empty>No work recorded yet. Run an analysis to populate these counters.</Empty>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-3">
+                  <Counter label="OBJECTS LOADED" v={counters["objects.loaded"]} />
+                  <Counter label="PROPAGATION STATES" v={counters["propagation.state_evaluations"]} />
+                  <Counter label="PAIRS SCREENED" v={counters["screening.pair_evaluations"]} />
+                  <Counter label="CANDIDATE MINIMA" v={counters["screening.candidate_minima"]} />
+                  <Counter label="CONJUNCTIONS FOUND" v={counters["screening.events"]} />
+                  <Counter label="MANEUVERS EVALUATED" v={counters["maneuver.candidates_evaluated"]} />
+                  <Counter
+                    label="VERIFIED SAFE"
+                    v={counters["verification.verified_safe"]}
+                    tone="good"
+                  />
+                  <Counter
+                    label="CLIENT ERRORS (4XX)"
+                    v={sumPrefix(counters, "api.errors.4")}
+                    tone={sumPrefix(counters, "api.errors.4") > 0 ? "warn" : undefined}
+                  />
+                  <Counter
+                    label="UPSTREAM ERRORS (5XX)"
+                    v={sumPrefix(counters, "api.errors.5")}
+                    tone={sumPrefix(counters, "api.errors.5") > 0 ? "warn" : undefined}
+                  />
                 </div>
-                {conditions.length === 0 ? (
-                  <div className="font-mono text-[10px] text-star-white/25">
-                    none
-                  </div>
-                ) : (
-                  <div className="flex flex-wrap gap-1.5">
-                    {conditions.map((c) => (
-                      <span
-                        key={c.id}
-                        className="rounded border px-1.5 py-1 font-mono text-[9.5px]"
-                        style={{ color: c.color, borderColor: `${c.color}55` }}
-                      >
-                        {c.label}
-                        {c.level !== null ? ` ${c.level.toFixed(2)}` : ""}
-                      </span>
+              )}
+            </section>
+
+            {/* ---------------- data policy ---------------- */}
+            <section className="os-panel p-5">
+              <PanelHead icon={<Settings2 size={13} />} title="ENGINE CONFIGURATION" hint="defaults" />
+              {!config ? (
+                <Empty>Configuration not available.</Empty>
+              ) : (
+                <dl className="space-y-2.5">
+                  <Row
+                    k="Screening radius"
+                    v={`${num(config.screening?.screening_radius_km)} km`}
+                  />
+                  <Row k="Coarse step" v={`${num(config.screening?.coarse_step_s)} s`} />
+                  <Row
+                    k="TCA tolerance"
+                    v={`${num(config.screening?.tca_tolerance_s, 4)} s`}
+                  />
+                  <Row
+                    k="Elements flagged stale"
+                    v={`> ${num(config.propagation?.stale_tle_age_days)} days`}
+                  />
+                  <Row
+                    k="Elements rejected"
+                    v={`> ${num(config.propagation?.max_tle_age_days)} days`}
+                  />
+                  <Row
+                    k="Uncertainty model"
+                    v={String(
+                      (config.uncertainty as Record<string, unknown> | undefined)?.model_name ?? "—",
+                    )}
+                    wrap
+                  />
+                </dl>
+              )}
+            </section>
+          </div>
+
+          {/* ---------------- stage timings ---------------- */}
+          <section className="os-panel p-5">
+            <PanelHead
+              icon={<Activity size={13} />}
+              title="STAGE TIMINGS"
+              hint="mean / max seconds, measured by the engine"
+            />
+            {Object.keys(timers).length === 0 ? (
+              <Empty>No stages timed yet.</Empty>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left os-readout text-[11px]">
+                  <thead>
+                    <tr className="os-label">
+                      <th className="pb-2 font-normal">OPERATION</th>
+                      <th className="pb-2 font-normal text-right">CALLS</th>
+                      <th className="pb-2 font-normal text-right">MEAN s</th>
+                      <th className="pb-2 font-normal text-right">MAX s</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {Object.entries(timers)
+                      .sort((a, b) => b[1].total_s - a[1].total_s)
+                      .slice(0, 10)
+                      .map(([name, t]) => (
+                        <tr key={name} className="os-rule">
+                          <td className="py-1.5 pr-4 text-star-white/70">{name}</td>
+                          <td className="py-1.5 text-right text-star-white/50">{t.count}</td>
+                          <td className="py-1.5 text-right text-star-white/80">
+                            {t.mean_s.toFixed(3)}
+                          </td>
+                          <td className="py-1.5 text-right text-star-white/50">
+                            {t.max_s.toFixed(3)}
+                          </td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          {/* ---------------- run history ---------------- */}
+          <section className="os-panel p-5">
+            <PanelHead
+              icon={<History size={13} />}
+              title="ANALYSIS HISTORY"
+              hint={runs ? `${runs.length} run(s) held by this engine process` : ""}
+            />
+            {!runs || runs.length === 0 ? (
+              <Empty>
+                No analyses yet. Open Mission Control to run one — every run will appear here.
+              </Empty>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left os-readout text-[11px]">
+                  <thead>
+                    <tr className="os-label">
+                      <th className="pb-2 font-normal">RUN</th>
+                      <th className="pb-2 font-normal">LABEL</th>
+                      <th className="pb-2 font-normal">STATUS</th>
+                      <th className="pb-2 font-normal">STAGE</th>
+                      <th className="pb-2 font-normal text-right">DURATION</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[...runs].reverse().slice(0, 12).map((r) => (
+                      <tr key={r.run_id} className="os-rule">
+                        <td className="py-1.5 pr-4 text-star-white/55">{r.run_id}</td>
+                        <td className="py-1.5 pr-4 text-star-white/75 max-w-[220px] truncate">
+                          {r.scenario_name ?? "—"}
+                        </td>
+                        <td className="py-1.5 pr-4">
+                          <StatusChip status={r.status} />
+                        </td>
+                        <td className="py-1.5 pr-4 text-star-white/45">{r.stage ?? "—"}</td>
+                        <td className="py-1.5 text-right text-star-white/70">{duration(r)}</td>
+                      </tr>
                     ))}
-                  </div>
+                  </tbody>
+                </table>
+                {runs.some((r) => r.status === "failed") && (
+                  <p className="mt-3 flex items-start gap-1.5 text-[10px] font-mono text-warn-amber/70">
+                    <AlertTriangle size={11} className="mt-px shrink-0" />
+                    Failed runs are kept deliberately — a rejected input or an unreachable data
+                    source is a real outcome, not something to hide.
+                  </p>
                 )}
               </div>
-              <div className="mt-3 grid w-full grid-cols-2 gap-3 text-center">
-                <MiniStat
-                  label="LOCK THRESHOLD"
-                  value={`${(TRACK.lockEnter * 1000).toFixed(0)} mdeg`}
-                  sub={`${(TRACK.lockEnter * DEG_TO_URAD).toFixed(0)} µrad`}
-                />
-                <MiniStat
-                  label="COAST LIMIT"
-                  value={`${TRACK.maxCoast.toFixed(1)} s`}
-                  sub="before search"
-                />
-              </div>
-            </div>
-          </Panel>
+            )}
+          </section>
 
-          <Panel title="Loop Control" right="transport">
-            <MissionControls
-              running={snapshot.running}
-              trajectory={snapshot.trajectory}
-              scriptRunning={snapshot.scriptRunning}
-              scriptLabel={snapshot.scriptLabel}
-              handlers={controls}
-            />
-          </Panel>
-        </div>
-      </div>
-
-      {/* ------------------------- 4 health · 5 pointing error · 6 estimation */}
-      <div className="mb-5 grid grid-cols-1 gap-5 lg:grid-cols-2 xl:grid-cols-12">
-        <Panel
-          index="04"
-          title="Tracking Health"
-          right="derived — see drivers"
-          className="xl:col-span-4"
-        >
-          <TrackingHealthPanel frame={frame} settings={snapshot.settings} />
-        </Panel>
-
-        <Panel
-          index="05"
-          title="Pointing Error Drivers"
-          right="not a fabricated error budget"
-          className="xl:col-span-4"
-        >
-          <ErrorDriversPanel frame={frame} settings={snapshot.settings} />
-        </Panel>
-
-        <Panel
-          index="06"
-          title="Virtual Environment"
-          right="world frame"
-          className="xl:col-span-4"
-        >
-          <WorldView register={register} />
-          <p className="mt-3 text-[11px] text-star-white/40">
-            The field-of-view box is the camera. Watch it chase the red beacon
-            track — that motion is the controller output, not an animation.
+          <p className="text-[10px] font-mono text-star-white/30 leading-relaxed pt-1">
+            {AUTHORITY_NOTE} Figures on this page are the engine&apos;s own counters and timers,
+            read live; they are not benchmarks and are not comparable across machines.
           </p>
-        </Panel>
-      </div>
-
-      {/* ------------------------------- 7 gimbal / estimation full telemetry */}
-      <Panel
-        index="07"
-        title="Estimation and Gimbal Telemetry"
-        right="all values measured from the running loop"
-        className="mb-5"
-      >
-        <div className="-mx-4 -mb-4 overflow-x-auto">
-          <div className="min-w-[640px]">
-            <TrackingStats frame={frame} />
-          </div>
         </div>
-      </Panel>
-
-      {/* ------------------------- 8 disturbances · 9 autonomous recovery ---- */}
-      <div className="mb-5 grid grid-cols-1 gap-5 xl:grid-cols-12">
-        <Panel
-          index="08"
-          title="Failure Injection"
-          right="writes into the real disturbance model"
-          className="xl:col-span-5"
-        >
-          <FailureInjectionPanel
-            frame={frame}
-            settings={snapshot.settings}
-            feedForward={snapshot.feedForward}
-            onChange={controls.setDisturbance}
-            onGust={controls.triggerGust}
-            onFeedForward={controls.setFeedForward}
-          />
-        </Panel>
-
-        <Panel
-          index="09"
-          title="Autonomous Failure / Recovery"
-          right="derived from real loop signals"
-          className="xl:col-span-7"
-        >
-          <AutonomySupervisorPanel
-            frame={frame}
-            settings={snapshot.settings}
-            scriptRunning={snapshot.scriptRunning}
-            scriptLabel={snapshot.scriptLabel}
-            onRunDemo={controls.runDemo}
-            onStopDemo={controls.stopScript}
-          />
-        </Panel>
-      </div>
-
-      {/* ------------------------------------------------------ 10 analytics */}
-      <section className="glass-panel mb-5 rounded-xl p-4">
-        <AnalyticsDeck store={store} clear={clear} />
-      </section>
-
-      {/* -------------------------------------- validation + configuration */}
-      <div className="mb-5 grid grid-cols-1 gap-5 xl:grid-cols-12">
-        <Panel
-          title="Monte Carlo Validation Lab"
-          right="browser-run trials over the validated engine"
-          className="xl:col-span-7"
-        >
-          <ValidationLabPanel />
-        </Panel>
-        <Panel
-          title="Simulation Configuration"
-          right="parameters, not telemetry"
-          className="xl:col-span-5"
-        >
-          <SimConfigPanel />
-        </Panel>
-      </div>
-
-      <footer className="mt-6 flex items-start gap-2.5 border-t border-white/6 pt-4 text-[11px] leading-relaxed text-star-white/35">
-        <Info size={14} className="mt-0.5 shrink-0" />
-        <p>
-          All angular quantities are simulation units produced by the virtual
-          camera model described on the{" "}
-          <a
-            href="/research"
-            className="text-plasma-blue/70 underline hover:text-plasma-blue"
-          >
-            methodology page
-          </a>
-          . They are not calibrated against, or validated on, physical FSOC
-          hardware. The simulation runs entirely in this browser tab; no backend
-          service is contacted.
-        </p>
-      </footer>
+      )}
     </div>
   );
 }
 
-function Panel({
-  index,
+/* ---------------- pieces ---------------- */
+
+function PanelHead({
+  icon,
   title,
-  right,
-  className = "",
-  children,
+  hint,
 }: {
-  index?: string;
+  icon: React.ReactNode;
   title: string;
-  right?: string;
-  className?: string;
-  children: React.ReactNode;
+  hint?: string;
 }) {
   return (
-    <section className={`glass-panel rounded-xl p-4 ${className}`}>
-      <div className="mb-3 flex items-baseline justify-between gap-3">
-        <h2 className="flex items-center gap-2 font-orbitron text-sm font-semibold tracking-wide text-star-white">
-          {index && (
-            <span className="font-mono text-[10px] text-cyan-300/55">{index}</span>
-          )}
-          <span>{title}</span>
-        </h2>
-        {right && (
-          <span className="shrink-0 text-right font-mono text-[10px] text-star-white/35">
-            {right}
-          </span>
-        )}
-      </div>
-      {children}
-    </section>
+    <div className="flex items-baseline justify-between gap-3 mb-4">
+      <h2 className="flex items-center gap-2 os-label text-star-white/70">
+        <span className="text-orbit-cyan">{icon}</span>
+        {title}
+      </h2>
+      {hint && <span className="text-[10px] font-mono text-star-white/30">{hint}</span>}
+    </div>
   );
 }
 
-function MiniStat({
+function Metric({
   label,
   value,
   sub,
+  tone,
+  live = false,
 }: {
   label: string;
   value: string;
-  sub: string;
+  sub?: string;
+  tone?: "good";
+  live?: boolean;
 }) {
   return (
-    <div className="rounded-md border border-white/6 py-2">
-      <div className="text-[9px] tracking-[0.12em] text-star-white/35">{label}</div>
-      <div className="mt-0.5 font-mono text-sm text-star-white/85">{value}</div>
-      <div className="text-[9px] text-star-white/30">{sub}</div>
+    <div className="bg-void px-4 py-4">
+      <div className="os-label mb-1.5 flex items-center gap-1.5">
+        {live && <span className="h-1.5 w-1.5 rounded-full bg-lock-green os-live-dot" />}
+        {label}
+      </div>
+      <div
+        className={`font-orbitron text-lg leading-none ${
+          tone === "good" ? "text-lock-green" : "text-star-white"
+        }`}
+      >
+        {value}
+      </div>
+      {sub && <div className="mt-1.5 text-[10px] font-mono text-star-white/35">{sub}</div>}
     </div>
   );
+}
+
+function Counter({
+  label,
+  v,
+  tone,
+}: {
+  label: string;
+  v: number | undefined;
+  tone?: "good" | "warn";
+}) {
+  const color =
+    tone === "good" ? "text-lock-green" : tone === "warn" ? "text-warn-amber" : "text-star-white/85";
+  return (
+    <div>
+      <div className="os-label mb-1">{label}</div>
+      <div className={`os-readout text-base ${color}`}>
+        {v == null ? "—" : Math.round(v).toLocaleString()}
+      </div>
+    </div>
+  );
+}
+
+function Row({ k, v, wrap = false }: { k: string; v: string; wrap?: boolean }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3 os-rule pt-2 first:border-0 first:pt-0">
+      <dt className="text-[11px] text-star-white/50 shrink-0">{k}</dt>
+      <dd
+        className={`os-readout text-[11px] text-star-white/85 text-right ${
+          wrap ? "" : "whitespace-nowrap"
+        }`}
+      >
+        {v}
+      </dd>
+    </div>
+  );
+}
+
+function StatusChip({ status }: { status: RunListItem["status"] }) {
+  const map = {
+    complete: "text-lock-green border-lock-green/30 bg-lock-green/10",
+    running: "text-orbit-cyan border-orbit-cyan/30 bg-orbit-cyan/10",
+    failed: "text-alert-red border-alert-red/30 bg-alert-red/10",
+  } as const;
+  return (
+    <span className={`px-1.5 py-0.5 rounded border text-[9px] tracking-widest ${map[status]}`}>
+      {status.toUpperCase()}
+    </span>
+  );
+}
+
+function Empty({ children }: { children: React.ReactNode }) {
+  return <p className="text-[12px] font-mono text-star-white/35 leading-relaxed">{children}</p>;
+}
+
+/* ---------------- formatting ---------------- */
+
+function num(v: unknown, digits = 1): string {
+  return typeof v === "number" && Number.isFinite(v) ? String(Number(v.toFixed(digits))) : "—";
+}
+
+function sumPrefix(counters: Record<string, number>, prefix: string): number {
+  return Object.entries(counters)
+    .filter(([k]) => k.startsWith(prefix))
+    .reduce((a, [, v]) => a + v, 0);
+}
+
+function formatUptime(s: number): string {
+  if (!Number.isFinite(s)) return "—";
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  return h > 0 ? `${h}h ${m}m` : `${m}m`;
+}
+
+function duration(r: RunListItem): string {
+  if (!r.started_utc || !r.finished_utc) return r.status === "running" ? "running…" : "—";
+  const ms = new Date(r.finished_utc).getTime() - new Date(r.started_utc).getTime();
+  if (!Number.isFinite(ms) || ms < 0) return "—";
+  return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(2)} s`;
 }
