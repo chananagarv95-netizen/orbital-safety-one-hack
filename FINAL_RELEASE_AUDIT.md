@@ -271,8 +271,15 @@ whole point: the fix is a camera, not a scale factor on the data.
 
 The primary and secondary objects are typically well under a kilometre apart at TCA, yet both
 labels were placed at the same `+120 km` offset — so "TCA" and "SECONDARY" rendered on top of
-each other and read as a rendering glitch. They are now offset in opposite directions, and the
-secondary label carries the true separation.
+each other and read as a rendering glitch.
+
+> **Correction (added after browser verification, commit `1624b74`).** The fix recorded here —
+> offsetting the labels in opposite directions by an amount scaled to the marker size — was
+> verified by reading the code, not by viewing the page, and **it did not work**. At encounter
+> scale that offset is a fraction of a kilometre, a few pixels, so the labels still collided.
+> Running the page in a real browser exposed this. The working fix scales the offset to the
+> **camera distance** instead; it is confirmed by screenshot in `RUNTIME_VERIFICATION.md`. The
+> secondary label carries the true separation.
 
 ### 8.3 Checked and found sound
 
@@ -449,7 +456,9 @@ public orbital data, and the honest answer today is that there is no threat — 
 you that instead of inventing one.*
 
 **Act 2 — the full pipeline (~2 min).** Paste the rehearsal element sets into the OFFLINE
-FALLBACK field and run. This drives detection → risk → 180-candidate maneuver search →
+FALLBACK field and run. **Generate them on the day** — the UI does not send `analysis_time_utc`,
+so it defaults to the wall clock and a fixture with an older epoch reads as stale; the exact
+command is in `RUNTIME_VERIFICATION.md`. This drives detection → risk → 180-candidate maneuver search →
 verification → counterfactual, ending at `VERIFIED_SAFE` with miss 0.153 → 3.226 km.
 
 **Act 3 — the 3D money shot (~1 min).** Switch to **ENCOUNTER VIEW**. This is the fix from
