@@ -28,8 +28,15 @@ import {
 import Wordmark from "@/components/brand/Wordmark";
 import { PRODUCT, AUTHORITY_NOTE } from "@/lib/brand";
 import { healthCheck, type BackendHealth } from "@/api/client";
+import {
+  FOCUS_LABEL,
+  type OrbitalFocus,
+} from "@/components/orbital/cinematic/CinematicSceneMount";
 
-const HeroGlobe = dynamic(() => import("@/components/landing/HeroGlobe"), { ssr: false });
+const CinematicSceneMount = dynamic(
+  () => import("@/components/orbital/cinematic/CinematicSceneMount"),
+  { ssr: false },
+);
 
 const PIPELINE = [
   { icon: <Binoculars size={15} />, title: "Screen", body: "Public element sets propagated with SGP4, then screened all-pairs through a conservative coarse gate." },
@@ -43,6 +50,7 @@ const PIPELINE = [
 export default function OverviewPage() {
   const [health, setHealth] = useState<BackendHealth | null>(null);
   const [probed, setProbed] = useState(false);
+  const [focus, setFocus] = useState<OrbitalFocus>("orbit");
 
   useEffect(() => {
     let alive = true;
@@ -61,24 +69,25 @@ export default function OverviewPage() {
       <section className="relative min-h-[calc(100vh-4rem)] flex items-center overflow-hidden">
         <div className="absolute inset-0 os-grid opacity-40" />
 
-        {/* Hero visual, right-anchored on wide screens */}
-        <div className="absolute inset-0 pointer-events-none">
+        {/* The scene IS the hero. It owns its own renderer and picking, so it
+            stays interactive; only the gradient above it is pointer-transparent. */}
+        <div className="absolute inset-0">
           <div className="h-full w-full">
-            <HeroGlobe />
+            <CinematicSceneMount onSelect={setFocus} />
           </div>
-          {/* Masks the copy side without introducing a hard edge: the canvas
-              spans the full hero, so there is no seam where it begins. */}
+          {/* Legibility scrim over the copy column. Pointer-transparent, so the
+              scene underneath stays draggable across the whole hero. */}
           <div
-            className="absolute inset-0"
+            className="absolute inset-0 pointer-events-none"
             style={{
               background:
-                "linear-gradient(to right, var(--color-void) 0%, var(--color-void) 30%, rgba(4,6,15,0.72) 46%, rgba(4,6,15,0) 68%)",
+                "linear-gradient(to right, rgba(4,6,15,0.94) 0%, rgba(4,6,15,0.88) 26%, rgba(4,6,15,0.55) 44%, rgba(4,6,15,0) 64%)",
             }}
           />
-          <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-void to-transparent" />
+          <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-void to-transparent pointer-events-none" />
         </div>
 
-        <div className="relative max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 w-full">
+        <div className="relative max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 w-full pointer-events-none">
           <div className="max-w-2xl py-16">
             <Wordmark size={40} showTagline />
 
@@ -97,7 +106,7 @@ export default function OverviewPage() {
               resolves one — and then tries to prove that the maneuver actually works.
             </p>
 
-            <div className="mt-8 flex flex-wrap items-center gap-3">
+            <div className="mt-8 flex flex-wrap items-center gap-3 pointer-events-auto">
               <Link
                 href="/mission-control"
                 className="group flex items-center gap-2 px-5 py-3 rounded-lg bg-orbit-cyan/15 border border-orbit-cyan/40 text-orbit-cyan font-orbitron text-sm tracking-wider hover:bg-orbit-cyan/25 hover:border-orbit-cyan/60 transition-colors"
@@ -132,12 +141,16 @@ export default function OverviewPage() {
                 value={health ? String(health.catalog_object_count) : "—"}
                 tone="dim"
               />
+              {/* Mirrors the scene's own picking state — click an object in the
+                  viewport and this follows it. */}
+              <EngineStat label="VIEWPORT FRAMING" value={FOCUS_LABEL[focus]} tone="dim" />
             </div>
 
-            <p className="mt-5 text-[10px] font-mono text-star-white/30 max-w-lg leading-relaxed">
-              Visualisation above is an illustration of the problem domain, not an analysis result.
-              Real trajectories, conjunctions and maneuvers appear only in Mission Control, computed
-              by the backend.
+            <p className="mt-5 text-[10px] font-mono text-star-white/35 max-w-lg leading-relaxed">
+              Illustrative orbital-safety scenario — drag to orbit, scroll to zoom, click an object
+              to fly to it. The geometry here is chosen for legibility, not computed: real
+              trajectories, conjunctions and maneuvers appear only in Mission Control, where they
+              come from the backend.
             </p>
           </div>
         </div>

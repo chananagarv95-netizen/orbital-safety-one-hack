@@ -25,9 +25,8 @@ import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Line } from "@react-three/drei";
 import * as THREE from "three";
-import PlanetEarth from "@/components/three/PlanetEarth";
-import StarField from "@/components/three/StarField";
 import StarSun from "@/components/three/StarSun";
+import { CinematicEarth, CinematicSky, useWorldUniforms } from "../CinematicWorld";
 import SpatialLabel from "@/components/three/SpatialLabel";
 import OrbitalBody from "../markers/OrbitalBody";
 import ConjunctionMarker from "../markers/ConjunctionMarker";
@@ -213,6 +212,9 @@ export default function CinematicScene({
   labelOffsetKm: number;
   reduceMotion?: boolean;
 }) {
+  // Same Earth and sky the landing scene uses; the sun direction drives its
+  // terminator, and the camera position its limb and haze.
+  const worldUniforms = useWorldUniforms(SUN_DIR);
   // One faint reference ring per distinct object radius, for depth perception.
   const shellRadii = useMemo(() => {
     const radii = new Set<number>();
@@ -239,13 +241,13 @@ export default function CinematicScene({
         color="#3f6ecb"
       />
 
-      <StarField count={9000} innerRadius={300_000} outerRadius={900_000} reduceMotion={reduceMotion} />
+      <CinematicSky radius={620_000} reduceMotion={reduceMotion} />
 
       <group position={[SUN_POS.x, SUN_POS.y, SUN_POS.z]}>
         <StarSun radius={6000} reduceMotion={reduceMotion} />
       </group>
 
-      <PlanetEarth radius={EARTH_R_KM} sunPosition={SUN_POS} reduceMotion={reduceMotion} />
+      <CinematicEarth radius={EARTH_R_KM} uniforms={worldUniforms} reduceMotion={reduceMotion} />
       <ScatteringShell radius={EARTH_R_KM} />
 
       {shellRadii.map((r) => (
@@ -264,7 +266,7 @@ export default function CinematicScene({
           key={t.id}
           track={t}
           symbolKm={symbolKm}
-          labelOffsetKm={labelOffsetKm * (0.35 + i * 0.3)}
+          labelOffsetKm={labelOffsetKm * (0.45 + i * 0.8)}
           reduceMotion={reduceMotion}
         />
       ))}

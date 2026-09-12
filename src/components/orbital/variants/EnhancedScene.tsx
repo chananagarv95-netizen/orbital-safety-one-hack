@@ -16,9 +16,8 @@
 
 import { Line } from "@react-three/drei";
 import * as THREE from "three";
-import PlanetEarth from "@/components/three/PlanetEarth";
-import StarField from "@/components/three/StarField";
 import StarSun from "@/components/three/StarSun";
+import { CinematicEarth, CinematicSky, useWorldUniforms } from "../CinematicWorld";
 import SpatialLabel from "@/components/three/SpatialLabel";
 import OrbitalBody from "../markers/OrbitalBody";
 import ConjunctionMarker from "../markers/ConjunctionMarker";
@@ -40,6 +39,9 @@ export default function EnhancedScene({
   labelOffsetKm: number;
   reduceMotion?: boolean;
 }) {
+  // Same Earth and sky the landing scene uses; the sun direction drives its
+  // terminator, and the camera position its limb and haze.
+  const worldUniforms = useWorldUniforms(SUN_DIR);
   return (
     <>
       <ambientLight intensity={0.16} color="#8ea6c8" />
@@ -51,13 +53,13 @@ export default function EnhancedScene({
         color="#fff2dc"
       />
 
-      <StarField count={6000} innerRadius={300_000} outerRadius={800_000} reduceMotion={reduceMotion} />
+      <CinematicSky radius={620_000} reduceMotion={reduceMotion} />
 
       <group position={[SUN_POS.x, SUN_POS.y, SUN_POS.z]}>
         <StarSun radius={5200} reduceMotion={reduceMotion} />
       </group>
 
-      <PlanetEarth radius={EARTH_R_KM} sunPosition={SUN_POS} reduceMotion={reduceMotion} />
+      <CinematicEarth radius={EARTH_R_KM} uniforms={worldUniforms} reduceMotion={reduceMotion} />
 
       {/* 3-sigma radial uncertainty envelope */}
       {geometry.corridors.map((c) => (
@@ -94,7 +96,7 @@ export default function EnhancedScene({
             {/* Attached to the object, not to a distant point on its track, and
                 staggered because the tracked and post-maneuver bodies are nearly
                 coincident. Kept small so labels stay inside the viewport. */}
-            <group position={[head.x, head.y + labelOffsetKm * (0.35 + i * 0.3), head.z]}>
+            <group position={[head.x, head.y + labelOffsetKm * (0.45 + i * 0.8), head.z]}>
               <SpatialLabel
                 text={t.role === "post-maneuver" ? `${t.objectId} POST-MANEUVER` : t.objectId}
                 sub={style.label}
