@@ -29,7 +29,7 @@ import PlanetEarth from "@/components/three/PlanetEarth";
 import StarField from "@/components/three/StarField";
 import StarSun from "@/components/three/StarSun";
 import SpatialLabel from "@/components/three/SpatialLabel";
-import ObjectMarker from "../markers/ObjectMarker";
+import OrbitalBody from "../markers/OrbitalBody";
 import ConjunctionMarker from "../markers/ConjunctionMarker";
 import BurnMarker from "../markers/BurnMarker";
 import { ROLE_STYLE, CORRIDOR_COLOR } from "../semantics";
@@ -152,7 +152,6 @@ function CinematicTrack({
 
   if (track.points.length < 2) return null;
   const head = track.points[track.points.length - 1];
-  const mid = track.points[Math.floor(track.points.length / 2)];
 
   return (
     <group>
@@ -179,9 +178,17 @@ function CinematicTrack({
         </mesh>
       )}
 
-      <ObjectMarker position={head} style={style} sizeKm={symbolKm} spin={!reduceMotion} />
+      <OrbitalBody
+        position={head}
+        style={style}
+        role={track.role}
+        sizeKm={symbolKm}
+        reduceMotion={reduceMotion}
+        emphasised={track.role === "tracked"}
+      />
 
-      <group position={[mid.x, mid.y + labelOffsetKm, mid.z]}>
+      {/* Attached to the object itself, and kept modest so labels stay in frame. */}
+      <group position={[head.x, head.y + labelOffsetKm, head.z]}>
         <SpatialLabel
           text={track.role === "post-maneuver" ? `${track.objectId} POST-MANEUVER` : track.objectId}
           sub={style.label}
@@ -219,6 +226,7 @@ export default function CinematicScene({
   return (
     <>
       <ambientLight intensity={0.1} color="#7e97bd" />
+      <hemisphereLight args={["#5b8fd6", "#0a0f1c", 0.26]} />
       <directionalLight
         position={[SUN_POS.x, SUN_POS.y, SUN_POS.z]}
         intensity={2.6}
@@ -256,7 +264,7 @@ export default function CinematicScene({
           key={t.id}
           track={t}
           symbolKm={symbolKm}
-          labelOffsetKm={labelOffsetKm * (0.5 + i * 0.85)}
+          labelOffsetKm={labelOffsetKm * (0.35 + i * 0.3)}
           reduceMotion={reduceMotion}
         />
       ))}

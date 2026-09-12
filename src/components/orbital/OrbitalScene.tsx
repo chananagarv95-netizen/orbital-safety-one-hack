@@ -17,12 +17,12 @@
  *    camera distance, never from a physical quantity, and the caption says so.
  */
 
-import { Suspense, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { Canvas, useThree } from "@react-three/fiber";
-import { OrbitControls } from "@react-three/drei";
+import { Suspense, useMemo, useState, useSyncExternalStore } from "react";
+import { Canvas } from "@react-three/fiber";
 import * as THREE from "three";
 import EnhancedScene from "./variants/EnhancedScene";
 import CinematicScene from "./variants/CinematicScene";
+import OrbitalCamera from "./OrbitalCamera";
 import { useSceneGeometry, EARTH_R_KM } from "./useSceneGeometry";
 import { LEGEND } from "./semantics";
 import {
@@ -77,6 +77,15 @@ export default function OrbitalScene({
   );
   const distanceKm = active === "encounter" ? ENCOUNTER_VIEW_KM : ORBIT_VIEW_KM;
 
+  // Derived, not a mutable counter: the rig re-frames whenever this changes,
+  // and nothing is written during render.
+  const framingNonce = active === "encounter" ? 1 : 0;
+
+  const cameraFraming = useMemo(
+    () => ({ target, distanceKm, nonce: framingNonce }),
+    [target, distanceKm, framingNonce],
+  );
+
   // Symbols scale with the camera so they stay legible at both framings, and
   // so they can never be read as a physical size.
   const symbolKm = distanceKm * 0.006;
@@ -90,16 +99,15 @@ export default function OrbitalScene({
         camera={{
           position: [0, ORBIT_VIEW_KM * 0.42, ORBIT_VIEW_KM],
           fov: 42,
-          near: ORBIT_VIEW_KM / 1000,
-          far: 2_000_000,
+          near: ORBIT_VIEW_KM / 900,
+          far: 4_000_000,
         }}
         dpr={[1, 1.75]}
-        gl={{
-          antialias: true,
-          alpha: false,
-          powerPreference: "high-performance",
-          toneMapping: THREE.ACESFilmicToneMapping,
-          toneMappingExposure: 1.05,
+        gl={{ antialias: true, alpha: false, powerPreference: "high-performance" }}
+        onCreated={({ gl, scene }) => {
+          gl.toneMapping = THREE.ACESFilmicToneMapping;
+          gl.toneMappingExposure = 1.05;
+          scene.background = new THREE.Color("#01030a");
         }}
       >
         <Suspense fallback={null}>
@@ -109,7 +117,7 @@ export default function OrbitalScene({
             labelOffsetKm={labelOffsetKm}
             reduceMotion={reduceMotion}
           />
-          <CameraRig target={target} distanceKm={distanceKm} />
+          <OrbitalCamera framing={cameraFraming} reduceMotion={reduceMotion} />
         </Suspense>
       </Canvas>
 
@@ -194,44 +202,6 @@ export default function OrbitalScene({
         </div>
       )}
     </div>
-  );
-}
-
-/* ---- camera ---- */
-
-/**
- * Re-seats the camera when the framing changes and keeps the near plane
- * proportional to the viewing distance — at 60 km a fixed 10 km near plane
- * would clip away the entire encounter.
- */
-function CameraRig({ target, distanceKm }: { target: THREE.Vector3; distanceKm: number }) {
-  // The store getter rather than the camera itself: the camera is mutated
-  // imperatively here, which is the R3F idiom but not something a value read
-  // reactively out of a hook may be used for.
-  const get = useThree((s) => s.get);
-  const key = `${target.x.toFixed(2)},${target.y.toFixed(2)},${target.z.toFixed(2)},${distanceKm}`;
-
-  useEffect(() => {
-    const camera = get().camera as THREE.PerspectiveCamera;
-    const dir = camera.position.clone().sub(target);
-    if (dir.lengthSq() === 0) dir.set(0, 0.42, 1);
-    camera.position.copy(target).add(dir.normalize().multiplyScalar(distanceKm));
-    camera.near = distanceKm / 1000;
-    camera.far = Math.max(2_000_000, distanceKm * 100);
-    camera.updateProjectionMatrix();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, get]);
-
-  return (
-    <OrbitControls
-      key={key}
-      target={[target.x, target.y, target.z]}
-      enableDamping
-      dampingFactor={0.07}
-      minDistance={distanceKm / 20}
-      maxDistance={distanceKm * 6}
-      enablePan={false}
-    />
   );
 }
 

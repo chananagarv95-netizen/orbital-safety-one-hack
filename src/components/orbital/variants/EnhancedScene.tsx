@@ -20,7 +20,7 @@ import PlanetEarth from "@/components/three/PlanetEarth";
 import StarField from "@/components/three/StarField";
 import StarSun from "@/components/three/StarSun";
 import SpatialLabel from "@/components/three/SpatialLabel";
-import ObjectMarker from "../markers/ObjectMarker";
+import OrbitalBody from "../markers/OrbitalBody";
 import ConjunctionMarker from "../markers/ConjunctionMarker";
 import BurnMarker from "../markers/BurnMarker";
 import { ROLE_STYLE, CORRIDOR_COLOR } from "../semantics";
@@ -43,6 +43,8 @@ export default function EnhancedScene({
   return (
     <>
       <ambientLight intensity={0.16} color="#8ea6c8" />
+      {/* Earthshine bounce — keeps unlit hardware readable rather than a silhouette */}
+      <hemisphereLight args={["#5b8fd6", "#0a0f1c", 0.22]} />
       <directionalLight
         position={[SUN_POS.x, SUN_POS.y, SUN_POS.z]}
         intensity={2.1}
@@ -70,7 +72,6 @@ export default function EnhancedScene({
         const style = ROLE_STYLE[t.role];
         if (t.points.length < 2) return null;
         const head = t.points[t.points.length - 1];
-        const mid = t.points[Math.floor(t.points.length / 2)];
         return (
           <group key={t.id}>
             <Line
@@ -82,10 +83,18 @@ export default function EnhancedScene({
               dashed={style.dashed}
               dashScale={style.dashScale}
             />
-            <ObjectMarker position={head} style={style} sizeKm={symbolKm} spin={!reduceMotion} />
-            {/* Staggered: the tracked and post-maneuver tracks are nearly
-                coincident, so a shared offset puts their labels on top of each other. */}
-            <group position={[mid.x, mid.y + labelOffsetKm * (0.5 + i * 0.85), mid.z]}>
+            <OrbitalBody
+              position={head}
+              style={style}
+              role={t.role}
+              sizeKm={symbolKm}
+              reduceMotion={reduceMotion}
+              emphasised={t.role === "tracked"}
+            />
+            {/* Attached to the object, not to a distant point on its track, and
+                staggered because the tracked and post-maneuver bodies are nearly
+                coincident. Kept small so labels stay inside the viewport. */}
+            <group position={[head.x, head.y + labelOffsetKm * (0.35 + i * 0.3), head.z]}>
               <SpatialLabel
                 text={t.role === "post-maneuver" ? `${t.objectId} POST-MANEUVER` : t.objectId}
                 sub={style.label}

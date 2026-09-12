@@ -68,7 +68,13 @@ export default function OverviewPage() {
           </div>
           {/* Masks the copy side without introducing a hard edge: the canvas
               spans the full hero, so there is no seam where it begins. */}
-          <div className="absolute inset-0 bg-gradient-to-r from-void via-void/85 to-transparent" />
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                "linear-gradient(to right, var(--color-void) 0%, var(--color-void) 30%, rgba(4,6,15,0.72) 46%, rgba(4,6,15,0) 68%)",
+            }}
+          />
           <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-void to-transparent" />
         </div>
 
