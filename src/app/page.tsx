@@ -113,7 +113,10 @@ export default function OverviewPage() {
         <div className="relative max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 w-full pointer-events-none">
           <div
             aria-hidden={!hudVisible}
-            className={`max-w-2xl py-16 transition-all duration-700 ease-out ${
+            /* Vertical padding is reduced on short viewports: at 720 px the
+               copy block grew the hero past the fold and pushed the framing
+               controls off screen. */
+            className={`max-w-2xl py-8 xl:py-16 transition-all duration-700 ease-out ${
               hudVisible
                 ? "opacity-100 translate-x-0"
                 : "pointer-events-none -translate-x-6 opacity-0"
