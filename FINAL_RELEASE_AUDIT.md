@@ -561,18 +561,37 @@ no regression was introduced into the protected OptiTrack files.
 
 Eight files modified, **+383 / −85**. No files added, none deleted, no dependency changed.
 
-| File | Change | Severity |
-|---|---|---|
-| `src/api/client.ts` | Normalise FastAPI array-shaped `detail` into readable `field: message` text; add `tle_text` to the config type | **P0** |
-| `src/components/orbital/OrbitalScene.tsx` | Encounter camera framing with distance-proportional near plane and marker scaling; view toggle; scale captions; dpr cap | **P0** |
-| `src/hooks/useMissionRun.ts` | Remove the misleading "Run not found" 404 prefix; monotonic stage; recover a run whose event stream dropped | **P1** |
-| `src/components/orbital/EncounterMarker.tsx` | Opposite label offsets; scale-aware markers; show separation on the secondary | **P1** |
-| `src/components/panels/RunConfigurator.tsx` | Replace two dead CelesTrak groups with live-verified names; per-group step floor; offline element-set field | **P1** |
-| `src/app/mission-control/page.tsx` | Render grounded briefing bodies; label the narrative generator honestly; stream-lost notice | **P2** |
-| `src/components/orbital/ManeuverMarker.tsx` | Scale-aware marker and label | **P2** |
-| `src/components/orbital/TrajectoryTrack.tsx` | Scale-aware animated marker and label | **P2** |
+**Defects found and fixed — 9 total: 2 × P0, 5 × P1, 2 × P2. None remain open.**
 
-**P0 found: 2. P1 found: 4. P2 found: 3. All 9 fixed.** No P0 or P1 remains open.
+| # | Severity | Defect | Fixed in |
+|---|---|---|---|
+| 1 | **P0** | FastAPI returns validation errors as `detail: [{loc,msg}]`; the array was assigned into a string, so every malformed config rendered as `[object Object]` | `src/api/client.ts` |
+| 2 | **P0** | The 3D view could not show the encounter: camera locked to Earth centre, `minDistance` 6697 km, panning disabled, while the separation is 0.153–5.9 km | `src/components/orbital/OrbitalScene.tsx` |
+| 3 | **P1** | A 404 meaning "tracked object not in the loaded data" was labelled "Run not found", contradicting the backend's own detail | `src/hooks/useMissionRun.ts` |
+| 4 | **P1** | A dropped event stream failed a run that the backend was still successfully executing | `src/hooks/useMissionRun.ts` |
+| 5 | **P1** | A replayed or buffered event could drag the stage chip backwards out of COMPLETE | `src/hooks/useMissionRun.ts` |
+| 6 | **P1** | TCA and SECONDARY labels rendered on top of each other (the objects are sub-kilometre apart) | `src/components/orbital/EncounterMarker.tsx` |
+| 7 | **P1** | Two of seven CelesTrak groups offered in the UI (`noaa`, `last-30-days`) are rejected by the live endpoint | `src/components/panels/RunConfigurator.tsx` |
+| 8 | **P2** | The BRIEFING panel dropped the grounded `body[]` lines, and printed a bare `template` that reads as a stub | `src/app/mission-control/page.tsx` |
+| 9 | **P2** | The orbital Canvas left `dpr` uncapped, unlike the three existing OptiTrack scenes | `src/components/orbital/OrbitalScene.tsx` |
+
+Two hardening changes were also made that fix no existing defect: a per-group step floor, so a
+16 000-object catalog cannot be submitted at a step that exhausts backend memory; and an offline
+element-set field wired to the backend's existing `tle_text` path, so a run is possible without
+the network. Both are described in Section 16.
+
+**Files changed**
+
+| File | Lines |
+|---|---|
+| `src/components/orbital/OrbitalScene.tsx` | 134 changed |
+| `src/hooks/useMissionRun.ts` | 114 changed |
+| `src/components/panels/RunConfigurator.tsx` | 83 changed |
+| `src/app/mission-control/page.tsx` | 62 changed |
+| `src/api/client.ts` | 29 changed |
+| `src/components/orbital/EncounterMarker.tsx` | 22 changed |
+| `src/components/orbital/ManeuverMarker.tsx` | 17 changed |
+| `src/components/orbital/TrajectoryTrack.tsx` | 7 changed |
 
 Nothing outside the frontend was modified. The backend's only write was its own runtime TLE
 cache under `backend/.cache/tle/`, produced by the running server, gitignored in that
