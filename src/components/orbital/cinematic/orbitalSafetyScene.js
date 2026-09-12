@@ -376,17 +376,24 @@ export function createOrbitalSafetyScene(container, handlers = {}) {
   labels.add({
     getPosition: () => spacecraft.group.position,
     title: 'PRIMARY SPACECRAFT', sub: 'UNDER ANALYSIS',
-    color: '#35e0ff', kind: 'primary', offset: [18, -10], key: 'spacecraft',
+    // Pushed well above the body, and kept 'primary' so it is never culled:
+    // the protected asset must always be identifiable.
+    color: '#35e0ff', kind: 'primary', offset: [20, -42], key: 'spacecraft',
   });
   labels.add({
     getPosition: () => debris.group.position,
     title: 'DEBRIS', sub: 'SECONDARY OBJECT',
-    color: 'rgba(255,140,66,.92)', kind: 'primary', offset: [18, -28], key: 'asteroid',
+    // 'secondary', deliberately. All three of these objects converge on the
+    // same point by construction, and the label layer only culls overlaps for
+    // priority < 2 — marking every one of them 'primary' exempted them all and
+    // piled them on top of each other. The debris body is the one that can
+    // yield: it stays adjacent to a marker the viewer is already looking at.
+    color: 'rgba(255,140,66,.92)', kind: 'secondary', offset: [18, 12], key: 'asteroid',
   });
   labels.add({
     getPosition: () => conjunctionPoint,
     title: 'CONJUNCTION', sub: 'CLOSE APPROACH',
-    color: 'rgba(255,45,85,.95)', kind: 'primary', offset: [20, 34], key: 'beacon',
+    color: 'rgba(255,45,85,.95)', kind: 'primary', offset: [20, 40], key: 'beacon',
   });
 
   // Track labels sit on the curve itself, so a line reads as a named orbit
