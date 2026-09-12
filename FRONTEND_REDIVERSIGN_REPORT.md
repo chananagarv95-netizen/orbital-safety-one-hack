@@ -115,7 +115,7 @@ page title and every badge are Orbital Safety themed.
 | *(deleted)* `src/components/orbital/EncounterMarker.tsx` | Superseded by `markers/ConjunctionMarker` |
 | *(deleted)* `src/components/orbital/ManeuverMarker.tsx` | Superseded by `markers/BurnMarker` |
 
-Net: **+1652 / −2456**. The redesign removed more code than it added.
+Net across `src/`: **+3032 / −2456** over 28 source files. Substantially more code was deleted than a retheme would have touched.
 
 ## 6. Files created (13)
 
