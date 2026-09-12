@@ -28,9 +28,20 @@ interface Props {
   encounter: SceneEncounter | null | undefined;
   /** 1 in the orbit view; shrunk in the encounter view so markers stay true to scale. */
   markerScale?: number;
+  /**
+   * How far apart to push the two labels, in km. The objects themselves are typically well
+   * under a kilometre apart at closest approach, so this must be a fraction of the CAMERA
+   * DISTANCE — scaling it with the marker size leaves the labels a few pixels apart and they
+   * still render on top of each other.
+   */
+  labelOffsetKm?: number;
 }
 
-export default function EncounterMarker({ encounter, markerScale = 1 }: Props) {
+export default function EncounterMarker({
+  encounter,
+  markerScale = 1,
+  labelOffsetKm = 120,
+}: Props) {
   if (!encounter) return null;
 
   const primary = finite(encounter.primary_position_teme_km);
@@ -45,7 +56,7 @@ export default function EncounterMarker({ encounter, markerScale = 1 }: Props) {
 
   /* The two objects are typically well under a kilometre apart at TCA, so the labels are pushed
      to opposite sides — otherwise they render on top of each other and read as a glitch. */
-  const offset = 120 * markerScale;
+  const offset = labelOffsetKm;
 
   return (
     <group>

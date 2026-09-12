@@ -85,7 +85,7 @@ export default function OrbitalScene({ scene, emptyHint }: Props) {
         }}
       >
         <Suspense fallback={null}>
-          <SceneContent scene={scene} markerScale={markerScale} />
+          <SceneContent scene={scene} markerScale={markerScale} labelOffsetKm={distanceKm * 0.05} />
           <CameraRig target={target} distanceKm={distanceKm} />
         </Suspense>
       </Canvas>
@@ -165,7 +165,15 @@ function CameraRig({ target, distanceKm }: { target: THREE.Vector3; distanceKm: 
   );
 }
 
-function SceneContent({ scene, markerScale }: { scene: SceneData | null; markerScale: number }) {
+function SceneContent({
+  scene,
+  markerScale,
+  labelOffsetKm,
+}: {
+  scene: SceneData | null;
+  markerScale: number;
+  labelOffsetKm: number;
+}) {
   /* Tracks: pre-maneuver objects first (stable colours), post-maneuver rendered dashed. */
   const tracks = useMemo(() => {
     if (!scene?.tracks) return [];
@@ -253,7 +261,11 @@ function SceneContent({ scene, markerScale }: { scene: SceneData | null; markerS
         />
       ))}
 
-      <EncounterMarker encounter={scene?.encounter ?? null} markerScale={markerScale} />
+      <EncounterMarker
+        encounter={scene?.encounter ?? null}
+        markerScale={markerScale}
+        labelOffsetKm={labelOffsetKm}
+      />
       <ManeuverMarker maneuver={scene?.maneuver ?? null} markerScale={markerScale} />
     </>
   );
