@@ -127,8 +127,12 @@ export function createLabelLayer(container) {
       const y = (-projected.y * 0.5 + 0.5) * size.height;
       e.depth = camPos.distanceTo(p);
 
+      // The box is drawn from the anchor plus its offset and extends right, so
+      // culling on the anchor alone let a label whose anchor was just off the
+      // left edge render with its text sliced off. Test the drawn left edge.
+      const drawnX = x + e.offset[0];
       let show = !behindCamera
-        && x > -80 && x < size.width + 80
+        && drawnX > -2 && x < size.width + 80
         && y > -40 && y < size.height + 40;
 
       // Sphere occlusion: does the segment camera -> anchor enter Earth?

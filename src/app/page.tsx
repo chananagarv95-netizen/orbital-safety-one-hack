@@ -40,6 +40,9 @@ const CinematicSceneMount = dynamic(
   { ssr: false },
 );
 
+/** How long the scene holds the frame before the identity fades in. */
+const HERO_REVEAL_MS = 10_000;
+
 const PIPELINE = [
   { icon: <Binoculars size={15} />, title: "Screen", body: "Public element sets propagated with SGP4, then screened all-pairs through a conservative coarse gate." },
   { icon: <Radar size={15} />, title: "Refine", body: "Candidate minima refined to time of closest approach, with full encounter geometry." },
@@ -53,14 +56,54 @@ export default function OverviewPage() {
   const [health, setHealth] = useState<BackendHealth | null>(null);
   const [probed, setProbed] = useState(false);
   const [focus, setFocus] = useState<OrbitalFocus>("orbit");
-  const [hudVisible, setHudVisible] = useState(true);
+  // The page opens on the scene, not on the copy. The identity is revealed
+  // after HERO_REVEAL_MS — see the reveal effect below.
+  const [hudVisible, setHudVisible] = useState(false);
   const sceneRef = useRef<CinematicSceneHandle>(null);
+  /** Set once the viewer takes control, so the timer never fights them. */
+  const revealOverridden = useRef(false);
+  /** Read by onSceneReady, which fires after this component has already rendered. */
+  const hudVisibleRef = useRef(hudVisible);
 
   // Hiding the panel is not a CSS trick: the scene is told that the width is
   // now its own, so it re-composes and eases into the new framing.
   useEffect(() => {
+    hudVisibleRef.current = hudVisible;
     sceneRef.current?.setComposition(hudVisible ? 1 : 0);
   }, [hudVisible]);
+
+  /**
+   * The scene is code-split, so it finishes loading AFTER the first
+   * composition effect has run — that call lands on a null ref and is lost,
+   * leaving the scene in its default panel-showing framing while the page is
+   * actually showing no panel. Re-applying on ready is what makes the opening
+   * frame the full-scene composition rather than the panel one.
+   */
+  const handleSceneReady = useCallback(() => {
+    sceneRef.current?.setComposition(hudVisibleRef.current ? 1 : 0);
+  }, []);
+
+  /**
+   * Cinematic introduction: the scene holds the frame alone, then the product
+   * identity fades in.
+   *
+   * The timer only ever ADDS the panel, and only if the viewer has not already
+   * taken control. Nothing here gates interaction — the scene owns its own
+   * renderer and input handling and is live from the first frame, so a drag,
+   * a zoom or a framing button at t = 1 s works exactly as it does at t = 30 s.
+   */
+  useEffect(() => {
+    const id = setTimeout(() => {
+      if (!revealOverridden.current) setHudVisible(true);
+    }, HERO_REVEAL_MS);
+    return () => clearTimeout(id);
+  }, []);
+
+  /** Any manual toggle takes ownership of the panel away from the timer. */
+  const toggleHud = useCallback(() => {
+    revealOverridden.current = true;
+    setHudVisible((v) => !v);
+  }, []);
 
   const selectFraming = useCallback((mode: OrbitalFocus) => {
     setFocus(mode);
@@ -68,6 +111,7 @@ export default function OverviewPage() {
   }, []);
 
   const resetView = useCallback(() => {
+    revealOverridden.current = true;
     setHudVisible(true);
     setFocus("orbit");
     sceneRef.current?.setPerspective("orbit");
@@ -94,7 +138,7 @@ export default function OverviewPage() {
             stays interactive; only the gradient above it is pointer-transparent. */}
         <div className="absolute inset-0">
           <div className="h-full w-full">
-            <CinematicSceneMount ref={sceneRef} onSelect={setFocus} />
+            <CinematicSceneMount ref={sceneRef} onSelect={setFocus} onReady={handleSceneReady} />
           </div>
           {/* Legibility scrim over the copy column. Pointer-transparent, so the
               scene underneath stays draggable across the whole hero. */}
@@ -193,7 +237,7 @@ export default function OverviewPage() {
             everywhere around them. */}
         <div className="pointer-events-none absolute inset-0 z-20">
           <div className="pointer-events-auto absolute right-4 top-6 sm:right-6 lg:right-8">
-            <HudToggle visible={hudVisible} onToggle={() => setHudVisible((v) => !v)} />
+            <HudToggle visible={hudVisible} onToggle={toggleHud} />
           </div>
           <div className="pointer-events-auto absolute bottom-6 left-1/2 -translate-x-1/2 sm:bottom-8">
             <FramingControls focus={focus} onSelect={selectFraming} onReset={resetView} />

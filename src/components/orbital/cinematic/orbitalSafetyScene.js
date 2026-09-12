@@ -69,7 +69,14 @@ const SUN_DISTANCE = 9000;
  * rather than under the text. The slightly longer radius keeps the spacecraft,
  * the debris and the conjunction all inside that clear area at once.
  */
-const HOME = { theta: 0.62, phi: 1.16, radius: 1360, right: -0.13, up: -0.02 };
+/**
+ * Reference framing, restored verbatim. HOME is not merely the default camera:
+ * `homeBasis` is derived from it, and SUN_DIR is derived from `homeBasis`, so
+ * the solar geometry is expressed relative to THIS framing. Biasing HOME for
+ * the copy column moved the Sun with it and carried it out of frame. The panel
+ * offset now lives in the composition bias below, where it belongs.
+ */
+const HOME = { theta: 0.62, phi: 1.16, radius: 1200, right: 0.325, up: -0.035 };
 
 /**
  * Solar geometry, expressed relative to the default camera rather than as raw
@@ -529,10 +536,30 @@ export function createOrbitalSafetyScene(container, handlers = {}) {
   const lateral = (bias) => bias * composition;
   const wideRadius = () => HOME.radius * (1 - 0.12 * (1 - composition));
 
+  /**
+   * Lateral bias for the WIDE framing, which is the one the page opens on.
+   *
+   * These two numbers are the whole composition, and they are not symmetric:
+   *
+   *   panel showing  -> negative, pushing Earth RIGHT so the copy column on
+   *                     the left has clear space to sit in;
+   *   full scene     -> the reference framing, which puts the look-at point
+   *                     right of centre and therefore Earth LEFT of centre,
+   *                     opening the negative space on the right where the Sun
+   *                     and the orbital geometry live.
+   *
+   * Centring Earth when the HUD is hidden was the wrong instinct: it throws
+   * away the asymmetry the reference composition is built on.
+   */
+  const ORBIT_RIGHT_PANEL = -0.13;
+  const ORBIT_RIGHT_FULL = HOME.right;
+  const orbitRight = () =>
+    ORBIT_RIGHT_FULL + (ORBIT_RIGHT_PANEL - ORBIT_RIGHT_FULL) * composition;
+
   const PRESETS = {
     orbit: () => ({
       theta: HOME.theta, phi: HOME.phi, radius: wideRadius(),
-      centre: earthCenter, right: lateral(HOME.right), up: HOME.up, follow: null,
+      centre: earthCenter, right: orbitRight(), up: HOME.up, follow: null,
     }),
     spacecraft: () => ({
       theta: 1.02, phi: 1.12, radius: 190,
