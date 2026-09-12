@@ -20,6 +20,7 @@ import StageTimeline from "@/components/panels/StageTimeline";
 import RiskPanel from "@/components/panels/RiskPanel";
 import ManeuverCandidates from "@/components/panels/ManeuverCandidates";
 import VerificationPanel from "@/components/panels/VerificationPanel";
+import RobustnessPanel from "@/components/panels/RobustnessPanel";
 import { AUTHORITY_NOTE, SAFE_GATE_NOTE } from "@/lib/brand";
 import type { MissionState, Narrative, SourceRecord } from "@/api/client";
 import {
@@ -177,6 +178,7 @@ export default function MissionControlPage() {
           <RiskPanel result={result} />
           <ManeuverCandidates maneuver={result?.maneuver} />
           <VerificationPanel result={result} />
+          <RobustnessPanel robustness={result?.robustness} />
         </div>
       </div>
 

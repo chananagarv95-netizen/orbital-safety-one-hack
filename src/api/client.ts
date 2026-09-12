@@ -290,6 +290,99 @@ export interface RiskReduction {
   pc_reduction_factor?: number | null;
 }
 
+export type RobustnessLevel = "LOW" | "MEDIUM" | "HIGH";
+export type PerturbationKind =
+  | "NOMINAL"
+  | "DELTA_V_MAGNITUDE"
+  | "BURN_TIMING"
+  | "BURN_DIRECTION";
+
+/** One bounded stress case. A SIMULATION scenario, not a measured error. */
+export interface RobustnessScenario {
+  id: string;
+  kind: PerturbationKind;
+  label: string;
+  magnitude: number;
+  unit: string;
+  delta_v_magnitude_m_s?: number | null;
+  maneuver_time_utc?: string | null;
+  direction_offset_deg?: number | null;
+  post_miss_distance_km?: number | null;
+  post_pc_used?: number | null;
+  post_risk_level?: RiskLevel | null;
+  verification_status?: VerificationStatus | null;
+  target_met: boolean;
+  new_event_count: number;
+  passed: boolean;
+  /** False when the model could not evaluate it — never a fabricated result. */
+  supported: boolean;
+  failure_reason?: string | null;
+}
+
+export interface CandidateRobustness {
+  candidate_id: string;
+  direction: string;
+  delta_v_magnitude_m_s: number;
+  propellant_kg?: number | null;
+  nominal_miss_distance_km?: number | null;
+  worst_case_miss_distance_km?: number | null;
+  robustness_score: number;
+  robustness_level: RobustnessLevel;
+  scenarios_passed: number;
+  scenarios_failed: number;
+  new_conjunction_scenarios: number;
+  verification_status?: VerificationStatus | null;
+  selected: boolean;
+  note: string;
+}
+
+export interface RobustnessSummary {
+  report_id: string;
+  model: string;
+  scenario_count: number;
+  passed_count: number;
+  failed_count: number;
+  unsupported_count: number;
+  nominal_miss_distance_km?: number | null;
+  worst_case_miss_distance_km?: number | null;
+  worst_case_scenario_id?: string | null;
+  min_miss_distance_km?: number | null;
+  new_conjunction_scenarios: number;
+  target_min_miss_km: number;
+  robustness_score: number;
+  robustness_level: RobustnessLevel;
+  robustness_verified: boolean;
+  reason: string;
+  scenarios: RobustnessScenario[];
+  candidates: CandidateRobustness[];
+  challenges: string[];
+  scoring_note: string;
+  limitations: string[];
+}
+
+export interface SafetyCertificate {
+  title: string;
+  run_id: string;
+  tracked_object_id: string;
+  event_id?: string | null;
+  data_label: string;
+  provenance_kinds: Provenance[];
+  conjunction_summary?: string | null;
+  risk_level?: RiskLevel | null;
+  selected_maneuver_id?: string | null;
+  delta_v_m_s?: number | null;
+  nominal_verification?: VerificationStatus | null;
+  counterfactual_available: boolean;
+  catalog_rescreen_passed?: boolean | null;
+  robustness_verified: boolean;
+  robustness_level?: RobustnessLevel | null;
+  safe_label_allowed: boolean;
+  decision_action: DecisionAction;
+  decision_reason: string;
+  evidence_chain: string[];
+  limitations: string[];
+}
+
 export interface VerificationSummary {
   result_id: string;
   verification_status: VerificationStatus;
@@ -403,6 +496,8 @@ export interface CompetitionRunResult {
   uncertainty: UncertaintySummary | null;
   maneuver: ManeuverSummary | null;
   verification: VerificationSummary | null;
+  robustness?: RobustnessSummary | null;
+  certificate?: SafetyCertificate | null;
   mission: MissionSection;
   counterfactual: Counterfactual | null;
   explanation: { conjunction: Narrative | null; maneuver: Narrative | null };
@@ -632,7 +727,7 @@ export function openStream(
     "TCA_REFINED", "RISK_EVALUATED",
     "MANEUVER_SEARCH_STARTED", "MANEUVER_CANDIDATE_FOUND",
     "MANEUVER_SELECTED", "MANEUVER_NOT_POSSIBLE",
-    "POST_MANEUVER_VERIFIED", "MISSION_STATE",
+    "POST_MANEUVER_VERIFIED", "ROBUSTNESS_EVALUATED", "MISSION_STATE",
     "SCENARIO_COMPLETE", "SCENARIO_FAILED",
   ] as const;
 
