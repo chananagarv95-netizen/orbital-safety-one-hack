@@ -33,6 +33,8 @@ export interface HoverInfo {
 
 export interface CinematicSceneHandle {
   setPerspective: (mode: OrbitalFocus) => void;
+  /** 1 = copy column visible, 0 = full-scene. Re-frames, never snaps. */
+  setComposition: (bias: number) => void;
   setSimRate: (rate: number) => void;
   zoomBy: (delta: number) => void;
   getZoom: () => { radius: number; min: number; max: number } | null;
@@ -42,6 +44,7 @@ export interface CinematicSceneHandle {
 
 interface SceneControls {
   setPerspective: (mode: string) => void;
+  setComposition: (bias: number) => void;
   setSimRate: (rate: number) => void;
   zoomBy: (delta: number) => void;
   getZoom: () => { radius: number; min: number; max: number };
@@ -110,6 +113,7 @@ export default function CinematicSceneMount({
     ref,
     () => ({
       setPerspective: (mode: OrbitalFocus) => controlsRef.current?.setPerspective(mode),
+      setComposition: (bias: number) => controlsRef.current?.setComposition(bias),
       setSimRate: (rate: number) => controlsRef.current?.setSimRate(rate),
       zoomBy: (delta: number) => controlsRef.current?.zoomBy(delta),
       getZoom: () => controlsRef.current?.getZoom() ?? null,

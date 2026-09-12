@@ -513,26 +513,35 @@ export function createOrbitalSafetyScene(container, handlers = {}) {
 
   let selectedMode = 'orbit';
 
+  // Composition bias. 1 = the copy column is showing, so every framing is
+  // pushed off-centre to keep Earth clear of it. 0 = full-scene mode, where
+  // the HUD is gone and the subject belongs in the middle of the frame.
+  // The wide orbital framing also pulls in slightly when the HUD is hidden,
+  // because the freed width should be spent on the planet, not on margin.
+  let composition = 1;
+  const lateral = (bias) => bias * composition;
+  const wideRadius = () => HOME.radius * (1 - 0.12 * (1 - composition));
+
   const PRESETS = {
     orbit: () => ({
-      theta: HOME.theta, phi: HOME.phi, radius: HOME.radius,
-      centre: earthCenter, right: HOME.right, up: HOME.up, follow: null,
+      theta: HOME.theta, phi: HOME.phi, radius: wideRadius(),
+      centre: earthCenter, right: lateral(HOME.right), up: HOME.up, follow: null,
     }),
     spacecraft: () => ({
       theta: 1.02, phi: 1.12, radius: 190,
-      centre: spacecraft.group.position, right: 0.16, up: 0.06,
+      centre: spacecraft.group.position, right: lateral(0.16), up: 0.06,
       follow: () => spacecraft.group.position,
     }),
     asteroid: () => ({
       theta: 0.46, phi: 1.08, radius: 160,
-      centre: debris.group.position, right: 0.14, up: 0.04,
+      centre: debris.group.position, right: lateral(0.14), up: 0.04,
       follow: () => debris.group.position,
     }),
     // The encounter framing: parked on the crossing itself, close enough that
     // the two tracks separate visibly.
     beacon: () => ({
       theta: 0.72, phi: 1.06, radius: 260,
-      centre: conjunctionPoint, right: 0.12, up: 0.04,
+      centre: conjunctionPoint, right: lateral(0.12), up: 0.04,
       follow: null,
     }),
   };
@@ -936,5 +945,21 @@ export function createOrbitalSafetyScene(container, handlers = {}) {
     };
   }
 
-  return { setPerspective, setSimRate, zoomBy, getZoom, getSelection, dispose };
+  /**
+   * Re-compose for the available width. `bias` is 1 when the copy column is
+   * visible and 0 when it is hidden. The camera flies to the new framing
+   * through the ordinary preset path, so it eases rather than snapping, and
+   * whichever object is currently focused stays focused.
+   */
+  function setComposition(bias) {
+    const b = Math.max(0, Math.min(1, bias));
+    if (Math.abs(b - composition) < 1e-3) return;
+    composition = b;
+    setPerspective(selectedMode);
+  }
+
+  return {
+    setPerspective, setSimRate, zoomBy, getZoom, getSelection,
+    setComposition, dispose,
+  };
 }

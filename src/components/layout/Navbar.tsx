@@ -12,7 +12,7 @@ const ICONS: Record<string, React.ReactNode> = {
   "/": <Globe2 size={15} />,
   "/dashboard": <Activity size={15} />,
   "/mission-control": <Radar size={15} />,
-  "/research": <BookOpen size={15} />,
+  "/methodology": <BookOpen size={15} />,
 };
 
 export default function Navbar() {

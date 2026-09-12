@@ -24,7 +24,7 @@ export const ROUTES = [
   { href: "/", label: "Overview", blurb: "What the system does" },
   { href: "/dashboard", label: "Operations", blurb: "Engine status and analysis history" },
   { href: "/mission-control", label: "Mission Control", blurb: "Run a conjunction analysis" },
-  { href: "/research", label: "Methodology", blurb: "How the science works" },
+  { href: "/methodology", label: "Methodology", blurb: "How the science works" },
 ] as const;
 
 /**

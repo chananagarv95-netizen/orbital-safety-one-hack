@@ -12,7 +12,7 @@
  * ITSELF. No orbital result is shown here, because no analysis has been run.
  */
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
@@ -30,8 +30,10 @@ import { PRODUCT, AUTHORITY_NOTE } from "@/lib/brand";
 import { healthCheck, type BackendHealth } from "@/api/client";
 import {
   FOCUS_LABEL,
+  type CinematicSceneHandle,
   type OrbitalFocus,
 } from "@/components/orbital/cinematic/CinematicSceneMount";
+import { FramingControls, HudToggle } from "@/components/orbital/ViewControls";
 
 const CinematicSceneMount = dynamic(
   () => import("@/components/orbital/cinematic/CinematicSceneMount"),
@@ -51,6 +53,25 @@ export default function OverviewPage() {
   const [health, setHealth] = useState<BackendHealth | null>(null);
   const [probed, setProbed] = useState(false);
   const [focus, setFocus] = useState<OrbitalFocus>("orbit");
+  const [hudVisible, setHudVisible] = useState(true);
+  const sceneRef = useRef<CinematicSceneHandle>(null);
+
+  // Hiding the panel is not a CSS trick: the scene is told that the width is
+  // now its own, so it re-composes and eases into the new framing.
+  useEffect(() => {
+    sceneRef.current?.setComposition(hudVisible ? 1 : 0);
+  }, [hudVisible]);
+
+  const selectFraming = useCallback((mode: OrbitalFocus) => {
+    setFocus(mode);
+    sceneRef.current?.setPerspective(mode);
+  }, []);
+
+  const resetView = useCallback(() => {
+    setHudVisible(true);
+    setFocus("orbit");
+    sceneRef.current?.setPerspective("orbit");
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -73,12 +94,14 @@ export default function OverviewPage() {
             stays interactive; only the gradient above it is pointer-transparent. */}
         <div className="absolute inset-0">
           <div className="h-full w-full">
-            <CinematicSceneMount onSelect={setFocus} />
+            <CinematicSceneMount ref={sceneRef} onSelect={setFocus} />
           </div>
           {/* Legibility scrim over the copy column. Pointer-transparent, so the
               scene underneath stays draggable across the whole hero. */}
           <div
-            className="absolute inset-0 pointer-events-none"
+            className={`absolute inset-0 pointer-events-none transition-opacity duration-700 ${
+              hudVisible ? "opacity-100" : "opacity-0"
+            }`}
             style={{
               background:
                 "linear-gradient(to right, rgba(4,6,15,0.94) 0%, rgba(4,6,15,0.88) 26%, rgba(4,6,15,0.55) 44%, rgba(4,6,15,0) 64%)",
@@ -88,7 +111,14 @@ export default function OverviewPage() {
         </div>
 
         <div className="relative max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 w-full pointer-events-none">
-          <div className="max-w-2xl py-16">
+          <div
+            aria-hidden={!hudVisible}
+            className={`max-w-2xl py-16 transition-all duration-700 ease-out ${
+              hudVisible
+                ? "opacity-100 translate-x-0"
+                : "pointer-events-none -translate-x-6 opacity-0"
+            }`}
+          >
             <Wordmark size={40} showTagline />
 
             <h1 className="mt-9 font-orbitron text-3xl sm:text-4xl lg:text-[2.9rem] leading-[1.14] text-star-white">
@@ -116,7 +146,7 @@ export default function OverviewPage() {
                 <ArrowRight size={15} className="group-hover:translate-x-0.5 transition-transform" />
               </Link>
               <Link
-                href="/research"
+                href="/methodology"
                 className="flex items-center gap-2 px-5 py-3 rounded-lg border border-white/12 text-star-white/75 font-orbitron text-sm tracking-wider hover:border-white/25 hover:text-star-white transition-colors"
               >
                 <ScrollText size={16} />
@@ -152,6 +182,18 @@ export default function OverviewPage() {
               trajectories, conjunctions and maneuvers appear only in Mission Control, where they
               come from the backend.
             </p>
+          </div>
+        </div>
+
+        {/* Viewport chrome. Sits above the scene, but only the controls
+            themselves take pointer events, so the scene stays draggable
+            everywhere around them. */}
+        <div className="pointer-events-none absolute inset-0 z-20">
+          <div className="pointer-events-auto absolute right-4 top-6 sm:right-6 lg:right-8">
+            <HudToggle visible={hudVisible} onToggle={() => setHudVisible((v) => !v)} />
+          </div>
+          <div className="pointer-events-auto absolute bottom-6 left-1/2 -translate-x-1/2 sm:bottom-8">
+            <FramingControls focus={focus} onSelect={selectFraming} onReset={resetView} />
           </div>
         </div>
       </section>
