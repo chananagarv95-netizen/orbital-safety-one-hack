@@ -1,0 +1,112 @@
+@import "tailwindcss";
+
+@theme {
+  --color-space-dark: #0a0e27;
+  --color-space-deep: #060918;
+  --color-panel-violet: #1a1145;
+  --color-warn-amber: #ff6b35;
+  --color-plasma-blue: #00d4ff;
+  --color-signal-gold: #ffd700;
+  --color-alert-red: #ff2d55;
+  --color-lock-green: #00ff88;
+  --color-star-white: #e8e6f0;
+
+  --animate-pulse-slow: pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+:root {
+  --background: var(--color-space-dark);
+  --foreground: var(--color-star-white);
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  color-scheme: dark;
+}
+
+/* Custom scrollbar for deep space feel */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: var(--color-space-deep);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-panel-violet);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-plasma-blue);
+}
+
+/* Glassmorphism utility */
+.glass-panel {
+  background: rgba(13, 14, 26, 0.7);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(30, 34, 53, 0.85);
+  border-radius: 1rem;
+  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.4);
+}
+
+.glow-panel {
+  box-shadow: 0 0 20px rgba(0, 212, 255, 0.15);
+}
+
+/* Shimmer animation for alert cards */
+@keyframes shimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+/* Inline code token used on the methodology page. */
+.code {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.92em;
+  padding: 0.1em 0.35em;
+  border-radius: 0.25rem;
+  background: rgba(0, 212, 255, 0.08);
+  color: rgba(0, 212, 255, 0.85);
+}
+
+/* Pulsing glow for the demo sequence button */
+@keyframes demo-pulse {
+  0%, 100% { box-shadow: 0 0 8px rgba(0, 212, 255, 0.15); }
+  50% { box-shadow: 0 0 20px rgba(0, 212, 255, 0.35), 0 0 40px rgba(0, 212, 255, 0.1); }
+}
+.demo-glow {
+  animation: demo-pulse 2.5s ease-in-out infinite;
+}
+
+/* --------------------------------------------------------------------------
+   Reduced motion.
+
+   Every animation in the app is either a CSS transition/animation or is
+   explicitly gated on this query in JS. Honouring it here in one place means a
+   new component cannot forget to.
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+  .demo-glow {
+    animation: none;
+    box-shadow: 0 0 8px rgba(0, 212, 255, 0.18);
+  }
+}
+
+/* Console panel: flatter and quieter than .glass-panel, for dense instrument
+   readouts where a heavy card frame competes with the numbers. */
+.console-panel {
+  background: rgba(6, 9, 16, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0.5rem;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
