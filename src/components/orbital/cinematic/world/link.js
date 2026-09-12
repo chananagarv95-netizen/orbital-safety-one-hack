@@ -1,5 +1,5 @@
 /**
- * OptiTrack — the free-space optical communication link.
+ * Orbital Safety — the relative-motion / encounter cue.
  *
  * The signature element of the scene, and the easiest one to get wrong. It is
  * built to read as *coherent optical communications*, never as a weapon:

@@ -106,7 +106,7 @@ export function CinematicSky({
   const sky = useMemo(
     () =>
       createSky({
-        rand: seededRandom(26169),
+        rand: seededRandom(20260913),
         radius,
         pixelRatio: gl.getPixelRatio(),
       }),

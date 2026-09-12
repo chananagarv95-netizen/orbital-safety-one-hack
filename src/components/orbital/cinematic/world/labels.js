@@ -1,5 +1,5 @@
 /**
- * OptiTrack — spatial labels.
+ * Orbital Safety — spatial labels.
  *
  * Real DOM elements repositioned every frame from projected 3D coordinates,
  * rather than text rasterised into canvas sprites. Sprites were what the

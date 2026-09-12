@@ -1,5 +1,5 @@
 /**
- * OptiTrack — the Sun.
+ * Orbital Safety — the Sun.
  *
  * A real body rather than a sprite: a shaded sphere with convective
  * granulation and limb darkening, a chromospheric rim, a corona shell, and

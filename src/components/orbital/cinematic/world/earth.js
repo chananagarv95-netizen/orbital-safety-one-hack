@@ -1,5 +1,5 @@
 /**
- * OptiTrack — Earth.
+ * Orbital Safety — Earth.
  *
  * Four cooperating layers, all driven from one shared world-space sun
  * direction so the terminator, the cloud shading, the sunset belt and the

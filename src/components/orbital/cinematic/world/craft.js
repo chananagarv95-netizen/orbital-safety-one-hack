@@ -1,16 +1,16 @@
 /**
- * OptiTrack — flight hardware.
+ * Orbital Safety — flight hardware.
  *
  * The project already ships four self-hosted, Draco-compressed GLBs that the
  * previous scene never loaded, drawing everything from boxes and cones
  * instead. They are used here: LLCD (a real optical communications terminal)
- * for the OptiTrack spacecraft, the DSN 70 m dish for the ground beacon,
+ * for the tracked spacecraft, the DSN 70 m dish for the ground station,
  * Hubble for the survey relay, and Bennu for the tracked small body.
  *
  * Every loader call has a procedural fallback so a failed fetch degrades to
  * the old silhouette rather than to an empty sky.
  *
- * The OptiTrack terminal is the one piece deliberately *not* left to an
+ * The tracked spacecraft is the one piece deliberately *not* left to an
  * off-the-shelf asset: a two-axis gimbal and a cyan optical aperture are
  * added on top of the LLCD bus and aimed at the link partner every frame.
  * That gimbal is the scene's identity — without it this is just another
@@ -131,7 +131,7 @@ function solarArray(w, h, envMap) {
 }
 
 /**
- * The mobile FSOC terminal: coarse azimuth ring, fine elevation yoke, and a
+ * The tracked spacecraft bus: coarse azimuth ring, fine elevation yoke, and a
  * cyan-coated aperture. `aim()` drives it at the link partner, so the optical
  * head visibly tracks rather than sitting statically on the bus.
  */
@@ -236,7 +236,7 @@ function fallbackBus(scale, envMap) {
   return g;
 }
 
-export function createOptiTrackCraft({ scale = 1, envMap }) {
+export function createTrackedSpacecraft({ scale = 1, envMap }) {
   const group = new THREE.Group();
   const bus = new THREE.Group();
   group.add(bus);

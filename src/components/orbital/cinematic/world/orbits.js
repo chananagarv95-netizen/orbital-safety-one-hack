@@ -1,5 +1,5 @@
 /**
- * OptiTrack — orbital trajectories.
+ * Orbital Safety — orbital trajectories.
  *
  * Genuine 3D curves, so they foreshorten, pass behind Earth and read as
  * planes in space when the camera moves. Two things separate these from the

@@ -51,7 +51,7 @@ import { createLabelLayer } from './world/labels.js';
 // Only the two builders this scene needs. The crew vehicle, relay and ground
 // receiver remain available in ./world/craft.js but belong to a different
 // mission; instantiating them here would only dilute the hierarchy.
-import { createOptiTrackCraft, createSmallBody } from './world/craft.js';
+import { createTrackedSpacecraft, createSmallBody } from './world/craft.js';
 
 /* ------------------------------------------------------------------ */
 /* Composition constants                                               */
@@ -190,7 +190,7 @@ export function createOrbitalSafetyScene(container, handlers = {}) {
     uCamPos: { value: new THREE.Vector3() },
   };
 
-  const rand = seededRandom(26169);
+  const rand = seededRandom(20260913);
 
   // Home camera basis, needed before anything else because the Sun is placed
   // relative to it.
@@ -299,7 +299,7 @@ export function createOrbitalSafetyScene(container, handlers = {}) {
 
   // The protected asset. Same hardware build as before — a real bus with
   // solar arrays — now standing for the spacecraft whose orbit is at risk.
-  const spacecraft = createOptiTrackCraft({ scale: 1.55, envMap });
+  const spacecraft = createTrackedSpacecraft({ scale: 1.55, envMap });
   scene.add(spacecraft.group);
 
   // The threat. The dark carbonaceous regolith and broken silhouette are what

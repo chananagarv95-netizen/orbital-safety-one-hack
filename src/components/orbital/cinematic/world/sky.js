@@ -1,5 +1,5 @@
 /**
- * OptiTrack — the celestial background and the scene's reflection environment.
+ * Orbital Safety — the celestial background and the scene's reflection environment.
  *
  * Three parts:
  *

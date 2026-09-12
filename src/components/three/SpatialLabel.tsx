@@ -2,9 +2,7 @@
 
 /**
  * A label attached to a 3D position, projected to screen space every frame
- * — the pattern documented from NASA Eyes on the Solar System
- * (`~/Downloads/OptiTrack_NASA_Eyes_References/NASA_EYES_ANALYSIS.md`,
- * §B/§J: real DOM elements repositioned from projected 3D coordinates,
+ * — the pattern documented from NASA Eyes on the Solar System * §B/§J: real DOM elements repositioned from projected 3D coordinates,
  * rather than text drawn into the canvas). Built on drei's `<Html>`, which
  * already performs the per-frame projection.
  *
