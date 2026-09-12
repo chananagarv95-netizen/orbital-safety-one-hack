@@ -37,6 +37,8 @@ export interface MissionRunState {
   scene: SceneData | null;
   /** True while the finished result is being fetched after SCENARIO_COMPLETE. */
   resultPending: boolean;
+  /** The event stream dropped mid-run; the result is being polled instead. */
+  recovering: boolean;
   error: string | null;
 }
 
@@ -47,6 +49,7 @@ const INITIAL: MissionRunState = {
   result: null,
   scene: null,
   resultPending: false,
+  recovering: false,
   error: null,
 };
 
@@ -93,29 +96,63 @@ function stageFromEventType(type: string): RunStage | null {
 
 const RESULT_RETRY_DELAYS_MS = [150, 300, 600, 1000, 1500]; // 6 attempts, <= 3.55 s of waiting
 
+/* A dropped event stream says nothing about the run, which keeps executing on the backend.
+   Polling covers a long run (~2 min) before the UI gives up and calls it an error. */
+const RECOVERY_RETRY_DELAYS_MS = Array<number>(60).fill(2000); // 61 attempts, <= 120 s
+
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function fetchResultWhenReady(runId: string): Promise<CompetitionRunResult> {
+async function fetchResultWhenReady(
+  runId: string,
+  delaysMs: number[] = RESULT_RETRY_DELAYS_MS,
+): Promise<CompetitionRunResult> {
   for (let attempt = 0; ; attempt++) {
     const payload: CompetitionRunResult | RunStatus = await fetchResult(runId); // ApiError propagates
     if (isRunResult(payload)) return payload;
     if (payload.status === "failed") {
       throw new Error(payload.error ?? `Run failed${payload.stage ? ` during ${payload.stage}` : ""}`);
     }
-    if (attempt >= RESULT_RETRY_DELAYS_MS.length) {
+    if (attempt >= delaysMs.length) {
       throw new Error(`Run result not available after ${attempt + 1} attempts`);
     }
-    await sleep(RESULT_RETRY_DELAYS_MS[attempt]);
+    await sleep(delaysMs[attempt]);
   }
 }
 
+/* The stage never moves backwards. The backend emits in order, but a reconnect replay or a
+   buffered event delivered after SCENARIO_COMPLETE must not drag the chip back to SCREENING. */
+const STAGE_RANK: Record<RunStage, number> = {
+  idle: 0,
+  submitting: 1,
+  ingesting: 2,
+  propagating: 3,
+  screening: 4,
+  assessing: 5,
+  searching_maneuver: 6,
+  verifying: 7,
+  complete: 8,
+  error: 9,
+};
+
+function advanceStage(current: RunStage, next: RunStage | null): RunStage {
+  if (!next) return current;
+  return STAGE_RANK[next] > STAGE_RANK[current] ? next : current;
+}
+
+/* The backend's own detail is always the most accurate part of the message — a 404 from
+   POST /competition/run means "tracked object not in the loaded data", not "run not found" —
+   so the detail is shown verbatim and only the category is added. */
+const STATUS_CATEGORY: Record<number, string> = {
+  404: "Not found",
+  409: "Backend not ready",
+  422: "Invalid configuration",
+  502: "Public data source unavailable",
+};
+
 function describeError(e: unknown): string {
   if (e instanceof ApiError) {
-    if (e.status === 404) return `Run not found (404): ${e.detail}`;
-    if (e.status === 502) return `Public data source unavailable (502): ${e.detail}`;
-    if (e.status === 422) return `Invalid configuration (422): ${e.detail}`;
-    if (e.status === 409) return `Backend not ready (409): ${e.detail}`;
-    return `${e.status}: ${e.detail}`;
+    const category = STATUS_CATEGORY[e.status];
+    return category ? `${category} (${e.status}): ${e.detail}` : `${e.status}: ${e.detail}`;
   }
   if (e instanceof TypeError) return "Backend unreachable — is it running on the configured API URL?";
   return e instanceof Error ? e.message : "Unknown error";
@@ -160,16 +197,22 @@ export function useMissionRun() {
     setState(INITIAL);
   }, [closeStream, resetRefs]);
 
-  /* Result + scene are fetched here — never inside a state updater. Runs once per completed run. */
+  /* Result + scene are fetched here — never inside a state updater. Runs once per run, either
+     after SCENARIO_COMPLETE or, when the event stream dropped, by polling until the backend
+     has the finished result. */
   useEffect(() => {
     const runId = state.runId;
-    if (state.stage !== "complete" || !runId || resultFetchRef.current === runId) return;
+    const completed = state.stage === "complete";
+    if ((!completed && !state.recovering) || !runId || resultFetchRef.current === runId) return;
     resultFetchRef.current = runId;
     setState((s) => (s.runId === runId ? { ...s, resultPending: true } : s));
 
     void (async () => {
       try {
-        const result = await fetchResultWhenReady(runId);
+        const result = await fetchResultWhenReady(
+          runId,
+          completed ? RESULT_RETRY_DELAYS_MS : RECOVERY_RETRY_DELAYS_MS,
+        );
         if (!mountedRef.current || runIdRef.current !== runId) return;
 
         let scene: SceneData | null = null;
@@ -182,13 +225,36 @@ export function useMissionRun() {
           }
         }
         if (!mountedRef.current || runIdRef.current !== runId) return;
-        setState((s) => (s.runId === runId ? { ...s, result, scene, resultPending: false } : s));
+        setState((s) =>
+          s.runId === runId
+            ? {
+                ...s,
+                result,
+                scene,
+                resultPending: false,
+                recovering: false,
+                // A recovered run really did complete; the lost-stream error no longer applies.
+                stage: advanceStage(s.stage, "complete"),
+                error: null,
+              }
+            : s,
+        );
       } catch (e) {
         if (!mountedRef.current || runIdRef.current !== runId) return;
-        setState((s) => (s.runId === runId ? { ...s, resultPending: false, error: describeError(e) } : s));
+        setState((s) =>
+          s.runId === runId
+            ? {
+                ...s,
+                resultPending: false,
+                recovering: false,
+                stage: "error",
+                error: describeError(e),
+              }
+            : s,
+        );
       }
     })();
-  }, [state.stage, state.runId]);
+  }, [state.stage, state.runId, state.recovering]);
 
   const startRun = useCallback(
     async (config: CompetitionRunConfig) => {
@@ -222,22 +288,22 @@ export function useMissionRun() {
                 const payload = event.payload as { error?: string };
                 return { ...prev, events, stage: "error", error: payload.error ?? "Scenario failed" };
               }
-              const nextStage = stageFromEventType(event.type);
-              return { ...prev, events, stage: nextStage ?? prev.stage };
+              return { ...prev, events, stage: advanceStage(prev.stage, stageFromEventType(event.type)) };
             });
           },
           (err: Event) => {
             if (!mountedRef.current || runIdRef.current !== runId) return;
             // EventSource reconnects on its own; only a CLOSED socket is terminal.
             const es = err.target as EventSource | null;
-            if (es?.readyState === EventSource.CLOSED) {
-              closeStream();
-              setState((prev) =>
-                prev.stage === "complete"
-                  ? prev
-                  : { ...prev, stage: "error", error: "Connection to the backend event stream was lost" },
-              );
-            }
+            if (es?.readyState !== EventSource.CLOSED) return;
+            closeStream();
+            // Losing the stream says nothing about the run: the backend keeps executing it.
+            // Poll for the finished result instead of failing a run that may well succeed.
+            setState((prev) =>
+              prev.stage === "complete" || prev.stage === "error"
+                ? prev
+                : { ...prev, recovering: true },
+            );
           },
         );
         esRef.current = { close };

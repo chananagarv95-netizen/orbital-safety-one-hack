@@ -15,7 +15,7 @@ import StageTimeline from "@/components/panels/StageTimeline";
 import RiskPanel from "@/components/panels/RiskPanel";
 import ManeuverCandidates from "@/components/panels/ManeuverCandidates";
 import VerificationPanel from "@/components/panels/VerificationPanel";
-import type { MissionState, SourceRecord } from "@/api/client";
+import type { MissionState, Narrative, SourceRecord } from "@/api/client";
 import { Shield, Loader2, AlertTriangle, Database, Radio, Archive, FlaskConical } from "lucide-react";
 
 const OrbitalScene = dynamic(() => import("@/components/orbital/OrbitalScene"), { ssr: false });
@@ -90,6 +90,20 @@ export default function MissionControlPage() {
         </p>
       </header>
 
+      {/* ---- Event stream dropped: the run itself is unaffected, so poll for the result ---- */}
+      {state.recovering && (
+        <div className="mb-4 flex items-start gap-2.5 px-4 py-3 rounded-xl border border-warn-amber/30 bg-warn-amber/10">
+          <Loader2 size={16} className="mt-0.5 text-warn-amber shrink-0 animate-spin" />
+          <div className="min-w-0">
+            <div className="font-orbitron text-xs tracking-wider text-warn-amber">EVENT STREAM LOST</div>
+            <div className="text-xs font-mono text-star-white/70 mt-1">
+              The run continues on the backend. Polling for the finished result — live progress events
+              for this run are no longer being received.
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ---- Error banner ---- */}
       {state.error && (
         <div className="mb-4 flex items-start gap-2.5 px-4 py-3 rounded-xl border border-alert-red/30 bg-alert-red/10">
@@ -153,21 +167,21 @@ export default function MissionControlPage() {
 
           {/* Grounded explanation from the backend run */}
           {result?.explanation?.conjunction && (
-            <section className="glass-panel rounded-xl p-4 space-y-1.5">
-              <div className="flex items-center justify-between">
+            <section className="glass-panel rounded-xl p-4 space-y-2">
+              <div className="flex items-center justify-between gap-3">
                 <h3 className="text-[10px] font-mono tracking-widest text-star-white/40">BRIEFING</h3>
-                <span className="text-[10px] font-mono text-star-white/30">
-                  {result.explanation.conjunction.source}
-                  {result.explanation.conjunction.grounded ? " · grounded" : ""}
+                <span className="text-[10px] font-mono text-star-white/35 text-right">
+                  {describeNarrativeSource(result.explanation.conjunction.source)}
+                  {result.explanation.conjunction.grounded
+                    ? " · every number taken from the engine output"
+                    : " · NOT GROUNDED"}
                 </span>
               </div>
-              <p className="text-xs font-mono text-star-white/75">
-                {result.explanation.conjunction.headline}
-              </p>
+              <BriefingBody narrative={result.explanation.conjunction} />
               {result.explanation.maneuver && (
-                <p className="text-xs font-mono text-star-white/60 pt-1">
-                  {result.explanation.maneuver.headline}
-                </p>
+                <div className="border-t border-white/5 pt-2">
+                  <BriefingBody narrative={result.explanation.maneuver} />
+                </div>
               )}
             </section>
           )}
@@ -285,6 +299,30 @@ function SourceRow({ source }: { source: SourceRecord }) {
         {source.accepted_count} accepted · {source.rejected_count} rejected
       </span>
       {source.fetch_error && <span className="text-alert-red/80 basis-full">download failed: {source.fetch_error}</span>}
+    </div>
+  );
+}
+
+/* The backend reports which generator wrote the briefing. "template" is a deterministic
+   generator over the engine's own numbers, not a language model — say so rather than
+   letting a bare word imply either more or less than what actually ran. */
+function describeNarrativeSource(source: string): string {
+  if (source === "template") return "deterministic template";
+  return `${source} (LLM)`;
+}
+
+function BriefingBody({ narrative }: { narrative: Narrative }) {
+  return (
+    <div className="space-y-1">
+      <p className="text-xs font-mono text-star-white/75 leading-relaxed">{narrative.headline}</p>
+      {narrative.body.map((line, i) => (
+        <p key={i} className="text-[11px] font-mono text-star-white/50 leading-relaxed">
+          {line}
+        </p>
+      ))}
+      {narrative.note && (
+        <p className="text-[10px] font-mono text-warn-amber/70 leading-relaxed">{narrative.note}</p>
+      )}
     </div>
   );
 }

@@ -40,6 +40,8 @@ export interface SourceSpec {
 export interface CompetitionRunConfig {
   tracked_object_id: string;
   sources: SourceSpec[];
+  /** Element sets supplied directly — the backend's offline fallback / user-upload path. */
+  tle_text?: string;
   duration_h?: number;
   step_s?: number;
   screening_radius_km?: number;
@@ -492,13 +494,36 @@ export class ApiError extends Error {
 
 /* ---- helpers ---- */
 
+/** FastAPI validation errors arrive as `detail: [{loc, msg}, ...]`, not a string. */
+interface ValidationDetail {
+  loc?: (string | number)[];
+  msg?: string;
+}
+
+function readDetail(body: unknown, fallback: string): string {
+  if (typeof body !== "object" || body === null) return fallback;
+  const { detail, error } = body as { detail?: unknown; error?: unknown };
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    const lines = (detail as ValidationDetail[])
+      .map((d) => {
+        // Drop the "body"/"config" prefix — the field path is what the operator needs.
+        const field = (d.loc ?? []).filter((p) => p !== "body" && p !== "config").join(".");
+        return field ? `${field}: ${d.msg ?? "invalid"}` : (d.msg ?? "invalid");
+      })
+      .filter(Boolean);
+    if (lines.length > 0) return lines.join("; ");
+  }
+  if (typeof error === "string") return error;
+  return fallback;
+}
+
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API}${path}`, init);
   if (!res.ok) {
     let detail = res.statusText;
     try {
-      const body = (await res.json()) as { detail?: string; error?: string };
-      detail = body.detail ?? body.error ?? JSON.stringify(body);
+      detail = readDetail(await res.json(), res.statusText);
     } catch {
       /* body not JSON */
     }

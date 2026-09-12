@@ -24,7 +24,13 @@ function finite(v: MaybeVec3 | undefined): [number, number, number] | null {
   return [x, y, z];
 }
 
-export default function EncounterMarker({ encounter }: { encounter: SceneEncounter | null | undefined }) {
+interface Props {
+  encounter: SceneEncounter | null | undefined;
+  /** 1 in the orbit view; shrunk in the encounter view so markers stay true to scale. */
+  markerScale?: number;
+}
+
+export default function EncounterMarker({ encounter, markerScale = 1 }: Props) {
   if (!encounter) return null;
 
   const primary = finite(encounter.primary_position_teme_km);
@@ -37,20 +43,24 @@ export default function EncounterMarker({ encounter }: { encounter: SceneEncount
     : "";
   const tca = encounter.tca_utc ? encounter.tca_utc.replace("T", " ").replace(/\.\d+Z?$/, "Z") : "TCA";
 
+  /* The two objects are typically well under a kilometre apart at TCA, so the labels are pushed
+     to opposite sides — otherwise they render on top of each other and read as a glitch. */
+  const offset = 120 * markerScale;
+
   return (
     <group>
       <group position={primary}>
-        <GlowSprite color={color} size={200} opacity={0.6} />
-        <group position={[0, 120, 0]}>
+        <GlowSprite color={color} size={200 * markerScale} opacity={0.6} />
+        <group position={[0, offset, 0]}>
           <SpatialLabel text="TCA" sub={`${tca}${miss ? ` · miss: ${miss}` : ""}`} color={color} />
         </group>
       </group>
 
       {secondary && (
         <group position={secondary}>
-          <GlowSprite color="#ff6b35" size={120} opacity={0.5} />
-          <group position={[0, 120, 0]}>
-            <SpatialLabel text="SECONDARY" color="#ff6b35" dim />
+          <GlowSprite color="#ff6b35" size={120 * markerScale} opacity={0.5} />
+          <group position={[0, -offset, 0]}>
+            <SpatialLabel text="SECONDARY" sub={miss ? `separation ${miss}` : undefined} color="#ff6b35" dim />
           </group>
         </group>
       )}

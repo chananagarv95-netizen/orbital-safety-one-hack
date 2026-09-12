@@ -37,6 +37,8 @@ interface Props {
   opacity?: number;
   /** Animate a marker along the track. */
   animate?: boolean;
+  /** 1 in the orbit view; shrunk in the encounter view so the marker stays true to scale. */
+  markerScale?: number;
 }
 
 export default function TrajectoryTrack({
@@ -48,6 +50,7 @@ export default function TrajectoryTrack({
   dashed = false,
   opacity = 0.7,
   animate = true,
+  markerScale = 1,
 }: Props) {
   const markerRef = useRef<THREE.Mesh>(null);
   const progressRef = useRef(0);
@@ -81,13 +84,13 @@ export default function TrajectoryTrack({
 
       {animate && (
         <mesh ref={markerRef}>
-          <sphereGeometry args={[30, 8, 8]} />
+          <sphereGeometry args={[30 * markerScale, 8, 8]} />
           <meshBasicMaterial color={color} />
         </mesh>
       )}
 
       {showLabel && label && midPos && (
-        <group position={[midPos.x, midPos.y + 80, midPos.z]}>
+        <group position={[midPos.x, midPos.y + 80 * markerScale, midPos.z]}>
           <SpatialLabel text={label} color={color} />
         </group>
       )}

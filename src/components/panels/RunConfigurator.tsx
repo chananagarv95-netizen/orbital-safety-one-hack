@@ -5,16 +5,23 @@ import type { CompetitionRunConfig } from "@/api/client";
 import type { RunStage } from "@/hooks/useMissionRun";
 import { Play, Loader2, RotateCcw } from "lucide-react";
 
-/* Public CelesTrak groups, smallest first. The default is deliberately a small group: cost and
-   memory grow with catalog size x horizon / step. The operator picks the real one at runtime. */
+/* Public CelesTrak groups, smallest first. Every name here was verified against the live
+   CelesTrak GP endpoint on 2026-09-12 (the previous list contained two names the endpoint
+   rejects). Catalog sizes drift daily, so the band is indicative, not a promise.
+   `minStepS` keeps a large group from being submitted at a step that exhausts memory:
+   cost and memory grow with catalog size x horizon / step. */
 const CELESTRAK_GROUPS = [
-  { value: "stations", label: "Space Stations (small)" },
-  { value: "weather", label: "Weather (small)" },
-  { value: "noaa", label: "NOAA (small)" },
-  { value: "science", label: "Science (small)" },
-  { value: "last-30-days", label: "Last 30 Days (medium)" },
-  { value: "starlink", label: "Starlink (large)" },
-  { value: "active", label: "Active Satellites (very large)" },
+  { value: "stations", label: "Space Stations (~20)", minStepS: 10 },
+  { value: "gps-ops", label: "GPS Operational (~30)", minStepS: 10 },
+  { value: "science", label: "Science (~45)", minStepS: 10 },
+  { value: "weather", label: "Weather (~70)", minStepS: 10 },
+  { value: "sarsat", label: "Search & Rescue (~85)", minStepS: 10 },
+  { value: "cubesat", label: "CubeSats (~85)", minStepS: 10 },
+  { value: "visual", label: "Brightest (~155)", minStepS: 10 },
+  { value: "resource", label: "Earth Resources (~165)", minStepS: 10 },
+  { value: "geo", label: "Geostationary (~565)", minStepS: 60 },
+  { value: "starlink", label: "Starlink (~10 700 — very large)", minStepS: 300 },
+  { value: "active", label: "All Active (~16 000 — very large)", minStepS: 300 },
 ];
 
 interface Props {
@@ -30,19 +37,33 @@ export default function RunConfigurator({ stage, onStart, onReset }: Props) {
   const [screeningKm, setScreeningKm] = useState(10);
   const [stepS, setStepS] = useState(60);
   const [catnr, setCatnr] = useState("");
+  const [tleText, setTleText] = useState("");
 
   const busy = stage !== "idle" && stage !== "complete" && stage !== "error";
+  const offline = tleText.trim().length > 0;
   const canSubmit = objectId.trim().length > 0 && !busy;
+
+  const minStepS = offline ? 10 : (CELESTRAK_GROUPS.find((g) => g.value === group)?.minStepS ?? 10);
+  // Submitting a 16 000-object catalog at a 60 s step is what exhausts backend memory, so the
+  // step is raised to the group's floor rather than letting the run die mid-demo.
+  const effectiveStepS = Math.max(stepS, minStepS);
+  const stepRaised = effectiveStepS > stepS;
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!canSubmit) return;
     onStart({
       tracked_object_id: objectId.trim(),
-      // A tracked object that is not inside the chosen group is fetched as its own CATNR source.
-      sources: catnr.trim() ? [{ group }, { catnr: catnr.trim() }] : [{ group }],
+      // Pasted element sets replace the download entirely — no network call, provenance
+      // is reported by the backend as user-supplied.
+      ...(offline
+        ? { sources: [], tle_text: tleText.trim() }
+        : {
+            // A tracked object outside the chosen group is fetched as its own CATNR source.
+            sources: catnr.trim() ? [{ group }, { catnr: catnr.trim() }] : [{ group }],
+          }),
       duration_h: durationH,
-      step_s: stepS,
+      step_s: effectiveStepS,
       screening_radius_km: screeningKm,
       tracked_object_maneuverable: true,
       run_maneuver_search: true,
@@ -86,7 +107,7 @@ export default function RunConfigurator({ stage, onStart, onReset }: Props) {
         </div>
 
         {/* CelesTrak Group */}
-        <div>
+        <div className={offline ? "opacity-40 pointer-events-none" : undefined}>
           <label className="block text-[10px] font-mono tracking-widest text-star-white/50 mb-1">
             CELESTRAK SOURCE GROUP
           </label>
@@ -105,7 +126,7 @@ export default function RunConfigurator({ stage, onStart, onReset }: Props) {
         </div>
 
         {/* Optional CATNR recovery source */}
-        <div>
+        <div className={offline ? "opacity-40 pointer-events-none" : undefined}>
           <label className="block text-[10px] font-mono tracking-widest text-star-white/50 mb-1">
             ADDITIONAL CATNR SOURCE (OPTIONAL)
           </label>
@@ -120,6 +141,32 @@ export default function RunConfigurator({ stage, onStart, onReset }: Props) {
           <p className="mt-1 text-[10px] font-mono text-star-white/35">
             Use when the tracked object is not inside the selected group — the backend loads both
             sources and keeps the maneuverable designation.
+          </p>
+        </div>
+
+        {/* Offline / user-supplied element sets — the venue network is not guaranteed */}
+        <div>
+          <label className="block text-[10px] font-mono tracking-widest text-star-white/50 mb-1">
+            ELEMENT SETS — OFFLINE FALLBACK (OPTIONAL)
+          </label>
+          <textarea
+            value={tleText}
+            onChange={(e) => setTleText(e.target.value)}
+            placeholder={"Paste TLE text to run without a download.\nNAME\n1 ...\n2 ..."}
+            rows={offline ? 5 : 2}
+            spellCheck={false}
+            disabled={busy}
+            className="w-full bg-space-deep/80 border border-white/10 rounded-lg px-3 py-2 text-[11px] font-mono text-star-white placeholder:text-star-white/25 focus:border-plasma-blue/50 focus:outline-none disabled:opacity-40 transition-colors resize-y"
+          />
+          <p className="mt-1 text-[10px] font-mono text-star-white/35">
+            {offline ? (
+              <span className="text-warn-amber/80">
+                Using pasted element sets — no data will be downloaded, and the backend reports the
+                provenance as user-supplied.
+              </span>
+            ) : (
+              "Leave empty to download from CelesTrak. Paste element sets when the network is unavailable or when analysing a supplied catalog."
+            )}
           </p>
         </div>
 
@@ -174,6 +221,14 @@ export default function RunConfigurator({ stage, onStart, onReset }: Props) {
           Backend cost grows with catalog size x horizon / step. Large groups need a coarser step
           (e.g. 300 s); the screening gate widens with the step, so detection is not traded away.
         </p>
+
+        {stepRaised && (
+          <p className="text-[10px] font-mono text-warn-amber/80 leading-relaxed">
+            Step raised to {effectiveStepS} s for this group — {stepS} s over a catalog this size
+            exhausts backend memory. The screening gate widens with the step, so detection is not
+            traded away.
+          </p>
+        )}
 
         {/* Submit */}
         <button
