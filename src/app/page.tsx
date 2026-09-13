@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import Wordmark from "@/components/brand/Wordmark";
 import { PRODUCT, AUTHORITY_NOTE } from "@/lib/brand";
+import { emitCompanionSignal, type CompanionSignal } from "@/components/companion/companionSignal";
 import { healthCheck, type BackendHealth } from "@/api/client";
 import {
   FOCUS_LABEL,
@@ -108,6 +109,8 @@ export default function OverviewPage() {
   const selectFraming = useCallback((mode: OrbitalFocus) => {
     setFocus(mode);
     sceneRef.current?.setPerspective(mode);
+    // Tell the HUD companion the framing changed; the camera move is unaffected.
+    emitCompanionSignal(`focus-${mode}` as CompanionSignal);
   }, []);
 
   const resetView = useCallback(() => {
@@ -115,6 +118,7 @@ export default function OverviewPage() {
     setHudVisible(true);
     setFocus("orbit");
     sceneRef.current?.setPerspective("orbit");
+    emitCompanionSignal("focus-reset");
   }, []);
 
   useEffect(() => {

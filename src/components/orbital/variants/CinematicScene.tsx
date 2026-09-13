@@ -30,6 +30,7 @@ import { CinematicEarth, CinematicSky, useWorldUniforms } from "../CinematicWorl
 import SpatialLabel from "@/components/three/SpatialLabel";
 import OrbitalBody from "../markers/OrbitalBody";
 import ConjunctionMarker from "../markers/ConjunctionMarker";
+import EnvironmentMarkers from "../markers/EnvironmentMarkers";
 import BurnMarker from "../markers/BurnMarker";
 import { ROLE_STYLE, CORRIDOR_COLOR } from "../semantics";
 import { EARTH_R_KM, type SceneGeometry, type TrackGeometry } from "../useSceneGeometry";
@@ -270,6 +271,11 @@ export default function CinematicScene({
           reduceMotion={reduceMotion}
         />
       ))}
+
+      {/* Neighbourhood consequences of the selected candidate. */}
+
+      <EnvironmentMarkers markers={geometry.environment} symbolKm={symbolKm} />
+
 
       {geometry.encounter && (
         <ConjunctionMarker

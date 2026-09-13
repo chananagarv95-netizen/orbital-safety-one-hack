@@ -485,6 +485,91 @@ export interface VisualizationRef {
   render_hint: string;
 }
 
+/* ---- orbital externality (second decision layer) ---- */
+
+export type GlobalClassification =
+  | "LOCAL_WIN_GLOBAL_WIN"
+  | "LOCAL_WIN_GLOBAL_NEUTRAL"
+  | "LOCAL_WIN_GLOBAL_LOSS"
+  | "FRAGILE_WIN"
+  | "REJECT";
+export type SafetyDebtLevel = "LOW" | "MODERATE" | "HIGH";
+export type EnvironmentalImpactStatus = "EVALUATED" | "NOT_EVALUATED";
+
+export interface EnvironmentEventRef {
+  event_id: string;
+  other_object_id: string;
+  other_object_name: string;
+  tca_utc: string;
+  miss_distance_km: number;
+  risk_score: number;
+  risk_level: RiskLevel;
+}
+
+export interface EnvironmentBaseline {
+  maneuvering_object_id: string;
+  relevant_objects: number;
+  relevant_pairs: number;
+  horizon_h: number;
+  screening_radius_km: number;
+  primary_event_id: string;
+  environment_events: EnvironmentEventRef[];
+  /** Sum of risk-v1 scores: a simulation-derived relative burden, NOT a probability. */
+  environment_risk_burden: number;
+  primary_risk_score: number;
+}
+
+export interface CandidateExternality {
+  candidate_id: string;
+  /** Addresses this candidate's already-computed post-burn geometry. */
+  result_id: string;
+  delta_v_m_s: number;
+  direction: string;
+  verification_status: VerificationStatus;
+  verified_safe: boolean;
+  primary_risk_before: number;
+  primary_risk_after?: number | null;
+  primary_safety_gain: number;
+  primary_miss_before_km: number;
+  primary_miss_after_km?: number | null;
+  environment_risk_before: number;
+  environment_risk_after: number;
+  environmental_risk_delta: number;
+  environmental_risk_delta_pct?: number | null;
+  new_conjunctions: EnvironmentEventRef[];
+  resolved_conjunctions: EnvironmentEventRef[];
+  new_conjunction_count: number;
+  resolved_conjunction_count: number;
+  new_high_risk_count: number;
+  resolved_high_risk_count: number;
+  robustness_score?: number | null;
+  robustness_penalty?: number | null;
+  safety_debt?: number | null;
+  safety_debt_level?: SafetyDebtLevel | null;
+  /** Relative comparison score between candidates. Never a probability. */
+  global_safety_benefit?: number | null;
+  classification: GlobalClassification;
+  recommendation: string;
+  explanation: string[];
+}
+
+export interface EnvironmentalImpactReport {
+  id: string;
+  event_id: string;
+  status: EnvironmentalImpactStatus;
+  model: string;
+  baseline: EnvironmentBaseline | null;
+  candidates: CandidateExternality[];
+  selected_candidate_id?: string | null;
+  best_candidate_id?: string | null;
+  disagrees_with_selection: boolean;
+  reason: string;
+  unavailable_reason?: string | null;
+  compute_time_s: number;
+  scoring_note: string;
+  limitations: string[];
+}
+
 export interface CompetitionRunResult {
   run: RunSummary;
   data: DataProvenance;
@@ -497,6 +582,7 @@ export interface CompetitionRunResult {
   maneuver: ManeuverSummary | null;
   verification: VerificationSummary | null;
   robustness?: RobustnessSummary | null;
+  environmental_impact?: EnvironmentalImpactReport | null;
   certificate?: SafetyCertificate | null;
   mission: MissionSection;
   counterfactual: Counterfactual | null;
@@ -553,6 +639,29 @@ export interface SceneCorridor {
   along_track_sigma_km: (number | null)[];
 }
 
+/** One screened encounter of the maneuvering object, placed in TEME for the 3-D view. */
+export interface SceneEnvironmentMarker {
+  object_id: string;
+  name: string;
+  tca_utc: string;
+  position_teme_km: number[];
+  miss_distance_km: number;
+  risk_level: RiskLevel;
+  risk_score: number;
+}
+
+/** Neighbourhood consequences of ONE candidate. Never a probability field. */
+export interface SceneEnvironment {
+  candidate_id: string;
+  result_id: string;
+  new: SceneEnvironmentMarker[];
+  resolved: SceneEnvironmentMarker[];
+  kept: SceneEnvironmentMarker[];
+  environmental_risk_delta: number;
+  classification: GlobalClassification;
+  note: string;
+}
+
 export interface SceneData {
   frame: string;
   render_hint: string;
@@ -561,6 +670,7 @@ export interface SceneData {
   corridors: Record<string, SceneCorridor>;
   encounter: SceneEncounter;
   maneuver: SceneManeuver | null;
+  environment?: SceneEnvironment | null;
   period_s?: number | null;
 }
 
@@ -706,6 +816,17 @@ export async function fetchResult(runId: string): Promise<CompetitionRunResult |
   return apiFetch(`/runs/${encodeURIComponent(runId)}`);
 }
 
+/**
+ * Scene URL for one maneuver candidate.
+ *
+ * Same endpoint the run-level scene uses; only `result_id` differs. The backend
+ * already integrated that candidate's post-burn trajectory during verification,
+ * so this addresses existing geometry rather than asking for new work.
+ */
+export function candidateSceneUrl(runId: string, eventId: string, resultId: string): string {
+  return `/events/${encodeURIComponent(eventId)}/scene?run_id=${encodeURIComponent(runId)}&result_id=${encodeURIComponent(resultId)}`;
+}
+
 /** GET the scene payload using visualization.scene_url from the result (a relative path). */
 export async function fetchScene(sceneUrl: string): Promise<SceneData> {
   return apiFetch(sceneUrl);
@@ -727,7 +848,9 @@ export function openStream(
     "TCA_REFINED", "RISK_EVALUATED",
     "MANEUVER_SEARCH_STARTED", "MANEUVER_CANDIDATE_FOUND",
     "MANEUVER_SELECTED", "MANEUVER_NOT_POSSIBLE",
-    "POST_MANEUVER_VERIFIED", "ROBUSTNESS_EVALUATED", "MISSION_STATE",
+    "POST_MANEUVER_VERIFIED", "ROBUSTNESS_EVALUATED",
+    "ENVIRONMENTAL_BASELINE_COMPUTED", "MANEUVER_ENVIRONMENT_EVALUATED", "GLOBAL_SAFETY_DECISION",
+    "MISSION_STATE",
     "SCENARIO_COMPLETE", "SCENARIO_FAILED",
   ] as const;
 

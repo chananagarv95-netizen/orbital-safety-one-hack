@@ -14,13 +14,17 @@
  */
 
 import dynamic from "next/dynamic";
-import { useMissionRun, type RunStage } from "@/hooks/useMissionRun";
+import { type RunStage } from "@/hooks/useMissionRun";
+import { useMissionRunContext } from "@/hooks/MissionRunProvider";
+import { useEffect, useState } from "react";
+import { candidateSceneUrl, fetchScene, type SceneData } from "@/api/client";
 import RunConfigurator from "@/components/panels/RunConfigurator";
 import StageTimeline from "@/components/panels/StageTimeline";
 import RiskPanel from "@/components/panels/RiskPanel";
 import ManeuverCandidates from "@/components/panels/ManeuverCandidates";
 import VerificationPanel from "@/components/panels/VerificationPanel";
 import RobustnessPanel from "@/components/panels/RobustnessPanel";
+import EnvironmentalImpactPanel from "@/components/panels/EnvironmentalImpactPanel";
 import { AUTHORITY_NOTE, SAFE_GATE_NOTE } from "@/lib/brand";
 import type { MissionState, Narrative, SourceRecord } from "@/api/client";
 import {
@@ -48,6 +52,9 @@ const STAGE_LABEL: Record<RunStage, string> = {
   error: "ERROR",
 };
 
+/** A failure in data acquisition rather than in the analysis itself. */
+const UPSTREAM_UNREACHABLE = /Public data source unavailable|ConnectTimeout|ConnectError|timed out/i;
+
 const MISSION_STATE_STYLE: Record<MissionState, string> = {
   SAFE: "text-lock-green border-lock-green/30 bg-lock-green/10",
   WATCH: "text-signal-gold border-signal-gold/30 bg-signal-gold/10",
@@ -56,8 +63,41 @@ const MISSION_STATE_STYLE: Record<MissionState, string> = {
 };
 
 export default function MissionControlPage() {
-  const { state, startRun, reset } = useMissionRun();
+  // The run lives in the root provider so the HUD companion can see it too.
+  const { state, startRun, reset } = useMissionRunContext();
   const result = state.result;
+
+  /* ---- candidate-driven 3D ----
+     The scene for a candidate is the same endpoint the run-level scene uses,
+     addressed by that candidate's verification result_id. The backend already
+     integrated the post-burn trajectory during verification, so this fetches
+     existing geometry; the frontend runs no orbital mechanics of its own. */
+  const [candidateId, setCandidateId] = useState<string | null>(null);
+  /** Fetched scenes keyed by result_id, so re-picking a candidate costs nothing. */
+  const [sceneByResult, setSceneByResult] = useState<Record<string, SceneData>>({});
+
+  const impact = result?.environmental_impact;
+  const picked = impact?.candidates.find((c) => c.candidate_id === candidateId) ?? null;
+
+  useEffect(() => {
+    if (!result || !impact?.event_id || !picked) return;
+    if (sceneByResult[picked.result_id]) return; // already fetched
+    const { run_id } = result.run;
+    const { event_id } = impact;
+    const { result_id } = picked;
+    let alive = true;
+    fetchScene(candidateSceneUrl(run_id, event_id, result_id))
+      .then((scene) => {
+        if (alive) setSceneByResult((prev) => ({ ...prev, [result_id]: scene }));
+      })
+      .catch(() => {
+        /* leave it unfetched: the run-level scene stays on screen rather than
+           the viewport going blank on a candidate the backend cannot draw */
+      });
+    return () => { alive = false; };
+  }, [result, impact, picked, sceneByResult]);
+
+  const candidateScene = picked ? (sceneByResult[picked.result_id] ?? null) : null;
   const running = state.stage !== "idle" && state.stage !== "complete" && state.stage !== "error";
 
   return (
@@ -119,10 +159,19 @@ export default function MissionControlPage() {
       {state.error && (
         <Banner tone="bad" title="RUN FAILED" icon={<AlertTriangle size={15} />}>
           <span className="break-words">{state.error}</span>
-          <span className="block mt-1 text-star-white/40">
-            Check the tracked object id, the source group and that the backend is reachable, then run
-            again.
-          </span>
+          {UPSTREAM_UNREACHABLE.test(state.error) ? (
+            <span className="block mt-1 text-star-white/40">
+              The public data provider could not be reached and no cached copy was acceptable under
+              the selected cache policy. Widen PUBLIC DATA CACHE POLICY to use the catalogue already
+              on disk — it will be labelled as cached, not live — or paste element sets into the
+              offline fallback.
+            </span>
+          ) : (
+            <span className="block mt-1 text-star-white/40">
+              Check the tracked object id, the source group and that the backend is reachable, then
+              run again.
+            </span>
+          )}
         </Banner>
       )}
 
@@ -138,7 +187,8 @@ export default function MissionControlPage() {
         <div className="xl:col-span-6">
           <div className="os-panel overflow-hidden h-[560px]">
             <OrbitalScene
-              scene={state.scene}
+              /* The picked candidate's real post-burn geometry, else the run's own scene. */
+              scene={candidateScene ?? state.scene}
               trackedObjectId={result?.tracked_object?.object_id ?? null}
               emptyHint={
                 state.resultPending
@@ -181,6 +231,17 @@ export default function MissionControlPage() {
           <RobustnessPanel robustness={result?.robustness} />
         </div>
       </div>
+
+      {/* ---------------- orbital externality: second decision layer ---------------- */}
+      {result?.environmental_impact && (
+        <div className="mt-4">
+          <EnvironmentalImpactPanel
+            impact={result.environmental_impact}
+            selectedCandidateId={candidateId}
+            onSelectCandidate={setCandidateId}
+          />
+        </div>
+      )}
 
       {/* ---------------- auditable material ---------------- */}
       {result && (
@@ -365,7 +426,14 @@ function SourceRow({ source }: { source: SourceRecord }) {
       <span className="text-star-white/60">
         {source.kind.replace(/_/g, " ").toLowerCase()}: {source.descriptor}
       </span>
-      <span className="text-star-white/40">retrieved {formatUtc(source.retrieved_utc) || "—"}</span>
+      <span className="text-star-white/40">
+        retrieved {formatUtc(source.retrieved_utc) || "—"}
+        {/* Age matters for a cached catalogue: state it rather than making the
+            reader subtract timestamps. */}
+        {(live === false || stale) && ageOf(source.retrieved_utc) && (
+          <span className="text-star-white/55"> · {ageOf(source.retrieved_utc)} old</span>
+        )}
+      </span>
       <span className="text-star-white/40">
         {source.accepted_count} accepted · {source.rejected_count} rejected
       </span>
@@ -383,6 +451,19 @@ function Stat({ label, value }: { label: string; value: string }) {
       <div className="os-readout text-[12px] text-star-white/85 truncate">{value}</div>
     </div>
   );
+}
+
+/** Elapsed time since a cached copy was downloaded, in demo-readable units. */
+function ageOf(retrieved: string | null | undefined): string {
+  if (!retrieved) return "";
+  const iso = /[Zz]|[+-]\d{2}:?\d{2}$/.test(retrieved) ? retrieved : `${retrieved}Z`;
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return "";
+  const hours = (Date.now() - t) / 3_600_000;
+  if (hours < 0) return "";
+  if (hours < 1) return `${Math.round(hours * 60)} min`;
+  if (hours < 48) return `${hours.toFixed(1)} h`;
+  return `${(hours / 24).toFixed(1)} d`;
 }
 
 function fmtDays(v: number | null | undefined): string {

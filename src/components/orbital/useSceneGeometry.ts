@@ -62,11 +62,23 @@ export interface ManeuverGeometry {
   postMissDistanceKm: number | null;
 }
 
+/** A neighbourhood encounter, classified by what the selected burn did to it. */
+export interface EnvironmentMarkerGeometry {
+  position: THREE.Vector3;
+  kind: "new" | "resolved" | "kept";
+  name: string;
+  missDistanceKm: number;
+  riskLevel: string;
+  tcaUtc: string;
+}
+
 export interface SceneGeometry {
   tracks: TrackGeometry[];
   corridors: CorridorGeometry[];
   encounter: EncounterGeometry | null;
   maneuver: ManeuverGeometry | null;
+  /** Empty unless the scene was requested for a specific candidate. */
+  environment: EnvironmentMarkerGeometry[];
   /** True once there is anything at all to draw. */
   hasContent: boolean;
 }
@@ -99,7 +111,7 @@ export function useSceneGeometry(
 ): SceneGeometry {
   return useMemo<SceneGeometry>(() => {
     if (!scene) {
-      return { tracks: [], corridors: [], encounter: null, maneuver: null, hasContent: false };
+      return { tracks: [], corridors: [], encounter: null, maneuver: null, environment: [], hasContent: false };
     }
 
     // Which object is "ours": the one the backend maneuvered, else the caller's
@@ -163,6 +175,31 @@ export function useSceneGeometry(
       }
     }
 
+    // Markers are placed exactly where the backend says the encounter happens;
+    // nothing is interpolated and no encounter is synthesised here.
+    const environment: EnvironmentMarkerGeometry[] = [];
+    const env = scene.environment;
+    if (env) {
+      for (const [kind, list] of [
+        ["kept", env.kept],
+        ["resolved", env.resolved],
+        ["new", env.new],
+      ] as const) {
+        for (const m of list) {
+          const [x, y, z] = m.position_teme_km;
+          if (![x, y, z].every(Number.isFinite)) continue;
+          environment.push({
+            position: new THREE.Vector3(x, y, z),
+            kind,
+            name: m.name,
+            missDistanceKm: m.miss_distance_km,
+            riskLevel: m.risk_level,
+            tcaUtc: m.tca_utc,
+          });
+        }
+      }
+    }
+
     let maneuver: ManeuverGeometry | null = null;
     const m = scene.maneuver;
     if (m) {
@@ -187,6 +224,7 @@ export function useSceneGeometry(
       corridors,
       encounter,
       maneuver,
+      environment,
       hasContent: tracks.length > 0 || encounter !== null,
     };
   }, [scene, trackedObjectId]);

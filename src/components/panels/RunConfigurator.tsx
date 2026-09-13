@@ -10,6 +10,28 @@ import { Play, Loader2, RotateCcw } from "lucide-react";
    rejects). Catalog sizes drift daily, so the band is indicative, not a promise.
    `minStepS` keeps a large group from being submitted at a step that exhausts memory:
    cost and memory grow with catalog size x horizon / step. */
+/**
+ * How old a cached copy of the public catalogue may be and still be used.
+ *
+ * The backend has always supported this per source (`max_cache_age_h` /
+ * `allow_stale_cache`) and defaults to 2 h; Mission Control simply never sent
+ * it, so a venue without outbound HTTPS failed at ingestion even though a
+ * perfectly good 9-hour-old copy of the catalogue was on disk.
+ *
+ * Nothing here fabricates or relabels data: the backend still reports
+ * from_cache / stale_cache_used / retrieved_utc / fetch_error, and the result
+ * is labelled "cached" rather than "live" whenever the cache is used. The
+ * last entry is the only one that will accept a copy older than the chosen
+ * window, it is opt-in, and the backend marks anything it returns that way as
+ * STALE with the upstream fetch_error attached.
+ */
+const CACHE_POLICIES = [
+  { value: "live", label: "Live only — refuse cache older than 2 h", maxAgeH: 2, allowStale: false },
+  { value: "day", label: "Accept cached public data up to 24 h", maxAgeH: 24, allowStale: false },
+  { value: "demo", label: "Accept cached public data up to 72 h", maxAgeH: 72, allowStale: false },
+  { value: "stale", label: "Last resort — any cached copy, marked STALE", maxAgeH: 72, allowStale: true },
+] as const;
+
 const CELESTRAK_GROUPS = [
   { value: "stations", label: "Space Stations (~20)", minStepS: 10 },
   { value: "gps-ops", label: "GPS Operational (~30)", minStepS: 10 },
@@ -37,6 +59,7 @@ export default function RunConfigurator({ stage, onStart, onReset }: Props) {
   const [screeningKm, setScreeningKm] = useState(10);
   const [stepS, setStepS] = useState(60);
   const [catnr, setCatnr] = useState("");
+  const [cachePolicy, setCachePolicy] = useState<string>("day");
   const [tleText, setTleText] = useState("");
 
   const busy = stage !== "idle" && stage !== "complete" && stage !== "error";
@@ -49,6 +72,9 @@ export default function RunConfigurator({ stage, onStart, onReset }: Props) {
   const effectiveStepS = Math.max(stepS, minStepS);
   const stepRaised = effectiveStepS > stepS;
 
+  const policy = CACHE_POLICIES.find((p) => p.value === cachePolicy) ?? CACHE_POLICIES[1];
+  const cacheOptions = { max_cache_age_h: policy.maxAgeH, allow_stale_cache: policy.allowStale };
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!canSubmit) return;
@@ -60,7 +86,13 @@ export default function RunConfigurator({ stage, onStart, onReset }: Props) {
         ? { sources: [], tle_text: tleText.trim() }
         : {
             // A tracked object outside the chosen group is fetched as its own CATNR source.
-            sources: catnr.trim() ? [{ group }, { catnr: catnr.trim() }] : [{ group }],
+            // Both carry the same explicitly chosen cache policy.
+            sources: catnr.trim()
+              ? [
+                  { group, ...cacheOptions },
+                  { catnr: catnr.trim(), ...cacheOptions },
+                ]
+              : [{ group, ...cacheOptions }],
           }),
       duration_h: durationH,
       step_s: effectiveStepS,
@@ -123,6 +155,30 @@ export default function RunConfigurator({ stage, onStart, onReset }: Props) {
               </option>
             ))}
           </select>
+        </div>
+
+        {/* Cache policy — the venue network is not guaranteed */}
+        <div className={offline ? "opacity-40 pointer-events-none" : undefined}>
+          <label className="block text-[10px] font-mono tracking-widest text-star-white/50 mb-1">
+            PUBLIC DATA CACHE POLICY
+          </label>
+          <select
+            value={cachePolicy}
+            onChange={(e) => setCachePolicy(e.target.value)}
+            disabled={busy}
+            className="w-full bg-space-deep/80 border border-white/10 rounded-lg px-3 py-2 text-sm font-mono text-star-white focus:border-plasma-blue/50 focus:outline-none disabled:opacity-40 transition-colors"
+          >
+            {CACHE_POLICIES.map((p) => (
+              <option key={p.value} value={p.value}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+          <p className="mt-1 text-[10px] font-mono text-star-white/35">
+            {policy.allowStale
+              ? "A copy older than 72 h may be used if CelesTrak cannot be reached. The result is labelled STALE CACHED COPY and carries the download error."
+              : `CelesTrak is contacted only when the cached copy is older than ${policy.maxAgeH} h. Anything served from cache is labelled CACHED PUBLIC DATA, never live.`}
+          </p>
         </div>
 
         {/* Optional CATNR recovery source */}

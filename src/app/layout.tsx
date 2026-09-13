@@ -3,6 +3,8 @@ import { Inter, Orbitron, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/components/layout/Navbar";
 import SpaceBackground from "@/components/layout/SpaceBackground";
+import LuffyMissionCompanion from "@/components/companion/LuffyMissionCompanion";
+import { MissionRunProvider } from "@/hooks/MissionRunProvider";
 import { PRODUCT } from "@/lib/brand";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
@@ -28,9 +30,13 @@ export default function RootLayout({
         className={`${inter.variable} ${orbitron.variable} ${jetbrains.variable} font-sans antialiased bg-void`}
         suppressHydrationWarning
       >
-        <SpaceBackground />
-        <Navbar />
-        <main className="pt-16 min-h-screen">{children}</main>
+        {/* One run, one companion, mounted above every route. */}
+        <MissionRunProvider>
+          <SpaceBackground />
+          <Navbar />
+          <main className="pt-16 min-h-screen">{children}</main>
+          <LuffyMissionCompanion />
+        </MissionRunProvider>
       </body>
     </html>
   );

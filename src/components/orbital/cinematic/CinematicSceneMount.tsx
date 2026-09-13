@@ -13,6 +13,7 @@
  */
 
 import { useEffect, useImperativeHandle, useRef } from "react";
+import { emitCompanionSignal } from "@/components/companion/companionSignal";
 
 /** The scene's own focus modes, named for what they frame. */
 export type OrbitalFocus = "orbit" | "spacecraft" | "asteroid" | "beacon";
@@ -127,6 +128,11 @@ export default function CinematicSceneMount({
     <div
       ref={containerRef}
       className={`h-full w-full cursor-grab active:cursor-grabbing ${className}`}
+      /* Observers only: the scene owns its own pointer handling, and these
+         neither preventDefault nor stopPropagation. They fire once per drag
+         (pointerdown, not pointermove) and the companion throttles the wheel. */
+      onPointerDown={() => emitCompanionSignal("camera-drag")}
+      onWheel={() => emitCompanionSignal("camera-zoom")}
     />
   );
 }
