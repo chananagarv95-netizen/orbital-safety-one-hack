@@ -12,6 +12,14 @@
 
 </div>
 
+<div align="center">
+
+<img src="docs/img/mission-control.gif" alt="The live Mission Control 3D Earth (real capture, sped up)" width="520">
+
+<sub>Real capture of the live Mission Control 3D scene, sped up. The hosted demo shows <b>ENGINE OFFLINE</b> until a screening backend is attached, and it says so instead of inventing numbers.</sub>
+
+</div>
+
 ---
 
 ## Why this is different
