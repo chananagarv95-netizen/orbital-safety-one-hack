@@ -16,6 +16,20 @@
 
 ---
 
+## At a glance
+
+| | |
+|---|---|
+| **What it is** | A mission-control web frontend (Next.js, React, Three.js) for screening satellites against space debris for close approaches ("conjunctions"). |
+| **Status** | Frontend verified by typecheck, lint and a clean production build; hosted demo is live. A visual browser check of the 3D view is listed as residual risk in the audit. |
+| **What you need** | Node.js and npm to run it. The screening backend is a separate repo; without one the dashboard shows **ENGINE OFFLINE**. |
+| **Jargon** | *Conjunction*: two objects passing close together in orbit. *Maneuver / delta-v*: a small thruster burn and its size in m/s. |
+
+> [!IMPORTANT]
+> **VERIFIED SAFE is a gated decision, not a decoration.** It appears only when the backend's `decision.safe_label_allowed` is true.
+
+---
+
 ## Why this is different
 
 Most debris demos make something dramatic happen. This one is built to **say clearly when nothing is wrong**.
@@ -49,29 +63,53 @@ flowchart LR
   class F,P1,P2,P3 ui
 ```
 
-- **Dashboard** – health of the screening engine and the current run.
-- **Mission Control** – a 3D scene of the encounter and any avoidance burn (react-three-fiber).
-- **Methodology** – how screening, miss distance and the safety gate work.
+| Page | What it shows |
+|---|---|
+| **Dashboard** | Health of the screening engine and the current run. |
+| **Mission Control** | A 3D scene of the encounter and any avoidance burn (react-three-fiber). |
+| **Methodology** | How screening, miss distance and the safety gate work. |
 
 ## Run it
+
+<details open>
+<summary><b>Step 1 · Install and start the frontend</b></summary>
+
+This installs the dependencies and starts the development server.
 
 ```bash
 npm install
 npm run dev                      # http://localhost:3000
 ```
 
-The frontend needs the screening backend. Point it at one with:
+**Check it worked:** http://localhost:3000 opens and shows the dashboard (with ENGINE OFFLINE if no backend is attached yet).
+
+</details>
+
+<details open>
+<summary><b>Step 2 · Point it at a screening backend</b></summary>
+
+The frontend needs the screening backend. This starts it pointed at one running on port 8000.
 
 ```bash
 NEXT_PUBLIC_API_URL=http://localhost:8000 npm run dev
 ```
 
-Without a reachable backend the dashboard says so instead of showing fake numbers. Details of what was run and verified are in [`RUNTIME_VERIFICATION.md`](RUNTIME_VERIFICATION.md) and [`FINAL_RELEASE_AUDIT.md`](FINAL_RELEASE_AUDIT.md).
+**Check it worked:** the dashboard's engine status changes from ENGINE OFFLINE to the backend's health.
+
+</details>
+
+> [!NOTE]
+> Without a reachable backend the dashboard says so instead of showing fake numbers. Details of what was run and verified are in [`RUNTIME_VERIFICATION.md`](RUNTIME_VERIFICATION.md) and [`FINAL_RELEASE_AUDIT.md`](FINAL_RELEASE_AUDIT.md).
 
 ## Honest limits
 
-- On a live public-data group there may be **no conjunction to show**. That is reality, not a bug.
-- The 3D view was verified by typecheck, lint and a clean production build; a visual browser check is listed as residual risk in the audit.
-- The `legacy/` folder is an earlier UI kept for reference; it is not built or shipped.
+> [!NOTE]
+> On a live public-data group there may be **no conjunction to show**. That is reality, not a bug.
+
+> [!WARNING]
+> The 3D view was verified by typecheck, lint and a clean production build; a visual browser check is listed as residual risk in the audit. It is **not** visually verified here.
+
+> [!NOTE]
+> The `legacy/` folder is an earlier UI kept for reference; it is not built or shipped.
 
 <div align="center"><sub>Built for the AI-2 space-debris problem statement.</sub></div>
