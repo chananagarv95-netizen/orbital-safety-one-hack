@@ -1,36 +1,75 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+<div align="center">
 
-## Getting Started
+<img src="docs/img/banner.svg" alt="Orbital Safety - conjunction screening with a gated safety verdict" width="100%">
 
-First, run the development server:
+[![Live demo](https://img.shields.io/badge/▶_Live_demo-optitrack--one--hack.vercel.app-0b7285?style=for-the-badge)](https://optitrack-one-hack.vercel.app)
+![Next.js](https://img.shields.io/badge/Next.js-16-000?style=flat-square&logo=nextdotjs)
+![React](https://img.shields.io/badge/React-19-20232A?style=flat-square&logo=react&logoColor=61DAFB)
+![Three.js](https://img.shields.io/badge/Three.js-3D_scene-000?style=flat-square&logo=threedotjs)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&logo=typescript&logoColor=white)
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+**A mission-control frontend for space-debris conjunction screening, where "verified safe" is a gated decision, never a decoration.**
+
+</div>
+
+---
+
+## Why this is different
+
+Most debris demos make something dramatic happen. This one is built to **say clearly when nothing is wrong**.
+
+| Rule | What it means on screen |
+|---|---|
+| **One gate for "VERIFIED SAFE"** | The label appears only when the backend's `decision.safe_label_allowed` is true, and for no other reason. |
+| **No invented events** | The live public-data run returns `NO_EVENT_FOUND` and the dashboard shows exactly that. |
+| **Data is labelled** | Synthetic data is marked synthetic. Cached data is never shown as live. |
+| **Units in the name** | Positions are km, velocities km/s, delta-v m/s; each field carries its unit. |
+
+## What is inside
+
+```mermaid
+flowchart LR
+  D[("🛰️ Orbit data<br/>live public group<br/>or synthetic scenario")] --> B["⚙️ Screening backend<br/>(FastAPI, separate repo)"]
+  B --> V{{"🔒 Decision<br/>safe_label_allowed?"}}
+  V -- "true" --> S["✅ VERIFIED SAFE"]
+  V -- "false" --> M["⚠️ Maneuver recommended<br/>or no event found"]
+  B --> F["🖥️ This frontend"]
+  F --> P1["Dashboard"]
+  F --> P2["Mission Control<br/>3D encounter scene"]
+  F --> P3["Methodology"]
+  classDef d fill:#e8f1ff,stroke:#2f6fed,stroke-width:2px,color:#0b2a66
+  classDef g fill:#fff4e5,stroke:#e08a00,stroke-width:2px,color:#5c3500
+  classDef ok fill:#eefbf3,stroke:#1f9d55,stroke-width:2px,color:#0a3d1f
+  classDef ui fill:#f3ecff,stroke:#7c4dff,stroke-width:2px,color:#2c1a66
+  class D d
+  class B,V g
+  class S,M ok
+  class F,P1,P2,P3 ui
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- **Dashboard** – health of the screening engine and the current run.
+- **Mission Control** – a 3D scene of the encounter and any avoidance burn (react-three-fiber).
+- **Methodology** – how screening, miss distance and the safety gate work.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Run it
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm install
+npm run dev                      # http://localhost:3000
+```
 
-## Learn More
+The frontend needs the screening backend. Point it at one with:
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+NEXT_PUBLIC_API_URL=http://localhost:8000 npm run dev
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Without a reachable backend the dashboard says so instead of showing fake numbers. Details of what was run and verified are in [`RUNTIME_VERIFICATION.md`](RUNTIME_VERIFICATION.md) and [`FINAL_RELEASE_AUDIT.md`](FINAL_RELEASE_AUDIT.md).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Honest limits
 
-## Deploy on Vercel
+- On a live public-data group there may be **no conjunction to show**. That is reality, not a bug.
+- The 3D view was verified by typecheck, lint and a clean production build; a visual browser check is listed as residual risk in the audit.
+- The `legacy/` folder is an earlier UI kept for reference; it is not built or shipped.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+<div align="center"><sub>Built for the AI-2 space-debris problem statement.</sub></div>
