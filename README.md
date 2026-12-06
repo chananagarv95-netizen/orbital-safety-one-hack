@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/img/banner.svg" alt="Orbital Safety - conjunction screening with a gated safety verdict" width="100%">
+<img src="docs/img/hero.svg" alt="Orbital Safety: a satellite and a debris object pass close, the system recommends a maneuver, and VERIFIED SAFE appears only when a gate allows it" width="100%">
 
 [![Live demo](https://img.shields.io/badge/▶_Live_demo-optitrack--one--hack.vercel.app-0b7285?style=for-the-badge)](https://optitrack-one-hack.vercel.app)
 ![Next.js](https://img.shields.io/badge/Next.js-16-000?style=flat-square&logo=nextdotjs)
@@ -12,13 +12,7 @@
 
 </div>
 
-<div align="center">
-
-<img src="docs/img/mission-control.gif" alt="The live Mission Control 3D Earth (real capture, sped up)" width="520">
-
-<sub>Real capture of the live Mission Control 3D scene, sped up. The hosted demo shows <b>ENGINE OFFLINE</b> until a screening backend is attached, and it says so instead of inventing numbers.</sub>
-
-</div>
+<div align="center"><sub>The hosted demo shows <b>ENGINE OFFLINE</b> until a screening backend is attached, and it says so instead of inventing numbers.</sub></div>
 
 ---
 
